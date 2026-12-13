@@ -1,111 +1,69 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+css
+h1 { margin: 0; font-size: 28px; }
+h2 { margin: 0; font-size: 18px; }
+.muted { color: #888; font-size: 14px; margin: 0; }
+.notice { background: #1f2a1f; color: #9be29b; padding: 12px; border-radius: 10px; margin: 0; }
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+.card {
+  background: #1b1b1b;
+  border: 1px solid #2a2a2a;
+  border-radius: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
+  gap: 12px;
 }
+.card-head { display: flex; justify-content: space-between; align-items: baseline; }
+.weight-row { display: flex; align-items: center; justify-content: space-between; }
+.weight { font-size: 24px; font-weight: 700; }
+.ghost { background: #2a2a2a; color: #eee; border: none; min-width: 48px; }
 
-body {
-  margin: 0;
+.sets { display: flex; flex-wrap: wrap; gap: 10px; }
+.set {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #444;
+  background: none;
+  color: #eee;
+  font-weight: 700;
 }
+.set.done { background: #f5c542; border-color: #f5c542; color: #111; }
+.set.missed { border-color: #ff6b6b; color: #ff6b6b; }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.timer {
+  position: sticky;
+  top: calc(env(safe-area-inset-top) + 8px);
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f5c542;
+  color: #111;
+  font-weight: 700;
+  padding: 8px 8px 8px 16px;
+  border-radius: 12px;
 }
+.timer .ghost { background: transparent; color: #111; }
+.timer-done { background: #9be29b; }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
-}
+.demo { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.demo img { width: 100%; border-radius: 10px; background: #fff; }
+.history-line { display: flex; justify-content: space-between; margin: 0; }
+.danger { background: none; border: 1px solid #ff6b6b; color: #ff6b6b; }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* room for the tab bar and the iPhone home indicator */
+.with-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); }
+.tabs {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background: #161616;
+  border-top: 1px solid #2a2a2a;
+  padding-bottom: env(safe-area-inset-bottom);
 }
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
-}
+.tab { flex: 1; background: none; border: none; border-radius: 0; color: #888; padding: 16px 0; }
+.tab.active { color: #f5c542; font-weight: 600; }
