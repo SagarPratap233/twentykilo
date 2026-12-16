@@ -17,7 +17,7 @@ export default defineConfig({
       manifest: {
         name: 'TwentyKilo',
         short_name: 'TwentyKilo',
-        description: 'Simple 5x5 strength training log',
+        description: 'Strength training log with programs, progression and rest timer',
         theme_color: '#111111',
         background_color: '#111111',
         display: 'standalone',

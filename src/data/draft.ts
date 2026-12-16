@@ -1,15 +1,27 @@
-import type { ExerciseKey, WorkoutType } from '../domain/program'
+import type { Slot } from '../domain/programs'
+import type { PlannedSet } from '../domain/sets'
 
-export type Entry = { weightG: number; taps: (number | null)[] }
-export type Session = {
-  workoutId: string
-  type: WorkoutType
-  entries: Partial<Record<ExerciseKey, Entry>>
-  restEndsAt: number | null
-  startedAt: number
+export type DraftSlot = {
+  slot: Slot              // snapshot, so a program edit mid-workout can't break the session
+  workingWeightG: number
+  planned: PlannedSet[]
+  done: (number | null)[]
 }
 
-const DRAFT_KEY = 'twentykilo:draft'
+export type Session = {
+  workoutId: string
+  programId: string
+  workoutIndex: number
+  workoutName: string
+  slots: DraftSlot[]
+  notes: string
+  restEndsAt: number | null
+  startedAt: number
+  warmupDone?: Record<string, boolean[]> // slot id → which warm-up sets were ticked off (not saved to history)
+}
+
+const DRAFT_KEY = 'twentykilo:draft:v2'
+const OLD_DRAFT_KEY = 'twentykilo:draft'
 const DRAFT_MAX_AGE_MS = 12 * 60 * 60 * 1000 // an unfinished workout older than this is abandoned
 
 // iOS can close the app in the background; the draft brings back a half-finished workout
@@ -18,7 +30,8 @@ export function readDraft(): Session | null {
     const raw = localStorage.getItem(DRAFT_KEY)
     if (!raw) return null
     const draft = JSON.parse(raw) as Session
-    if (typeof draft.workoutId !== 'string' || Date.now() - draft.startedAt > DRAFT_MAX_AGE_MS) return null
+    const valid = typeof draft.workoutId === 'string' && Array.isArray(draft.slots) && typeof draft.startedAt === 'number'
+    if (!valid || Date.now() - draft.startedAt > DRAFT_MAX_AGE_MS) return null
     return draft
   } catch {
     return null
@@ -36,6 +49,7 @@ export function writeDraft(session: Session): void {
 export function clearDraft(): void {
   try {
     localStorage.removeItem(DRAFT_KEY)
+    localStorage.removeItem(OLD_DRAFT_KEY)
   } catch {
     // Nothing to clean up
   }

@@ -9,6 +9,7 @@ export type ProgressionRules = {
     incrementG: number
     targetSets: number
     targetReps: number
+    floorG?: number // lightest loadable weight; defaults to the empty bar (dumbbells can go lower)
 }
 
 // Three failed sessions in a row means the weight is too heavy for now
@@ -21,7 +22,7 @@ export function nextState(
     repsPerSet: number[],
     rules: ProgressionRules,
 ): ExerciseState {
-    const { incrementG, targetSets, targetReps } = rules
+    const { incrementG, targetSets, targetReps, floorG = EMPTY_BAR_G } = rules
 
     // A session counts only if every planned set was done and every set hit the target reps
     const success =
@@ -48,14 +49,14 @@ export function nextState(
     }
 
     // Deloading always resets the streak, even when the bar floor kicks in
-    return { workingWeightG: deload(state.workingWeightG, incrementG), failStreak: 0 }
+    return { workingWeightG: deload(state.workingWeightG, incrementG, floorG), failStreak: 0 }
 }
 
-function deload(weightG: number, incrementG: number): number {
+function deload(weightG: number, incrementG: number, floorG: number): number {
     // 90% using integers only (×9 then ÷10), so floating-point error can't skew it
     const ninetyPercent = Math.floor((weightG * 9) / 10)
     // Round down to a weight you can actually load in increment-sized steps
     const loadable = Math.floor(ninetyPercent / incrementG) * incrementG
-    // Never below the empty bar
-    return Math.max(EMPTY_BAR_G, loadable)
+    // Never below the floor (the empty bar unless told otherwise)
+    return Math.max(floorG, loadable)
 }
