@@ -61,9 +61,10 @@ Deno.serve(async (req) => {
 
   // 1. Signed in: a Supabase client acting as the caller, so RLS and auth.uid() apply to everything below
   const authorization = req.headers.get('Authorization') ?? ''
+  // The app sends its publishable key as `apikey`; using it means rotating keys needs no change here
   const supabase = createClient(
     Deno.env.get('SUPABASE_URL') ?? '',
-    Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? '',
+    req.headers.get('apikey') ?? Deno.env.get('SUPABASE_ANON_KEY') ?? '',
     { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } },
   )
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
