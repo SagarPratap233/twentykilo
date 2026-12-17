@@ -6,7 +6,7 @@ import { deleteProgram, loadPrograms, loadSettings, saveProgram, setActiveProgra
 import { loadHistory } from '../data/workouts'
 import { ProgramEditor } from './ProgramEditor'
 import { Chevron, Icon } from './kit'
-import { useUnit } from './appContext'
+import { useApp, useUnit } from './appContext'
 import { errorMessage } from './errorMessage'
 
 function tags(p: Program): string[] {
@@ -28,6 +28,7 @@ export function ProgramsScreen({ userId, onFocusChange }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const unit = useUnit()
+  const app = useApp()
 
   useEffect(() => {
     let cancelled = false
@@ -115,6 +116,7 @@ export function ProgramsScreen({ userId, onFocusChange }: Props) {
   return (
     <>
       <header className="page-head">
+        <button className="icon-btn" onClick={() => app.open('workout')} aria-label="Back to Today"><Icon name="back" /></button>
         <h1 className="grow">Programs</h1>
         <button className="ghost small pill-btn" onClick={() => setEditing(blankProgram(newId))}>+ New</button>
       </header>

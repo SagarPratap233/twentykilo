@@ -15,7 +15,9 @@ import { ExerciseDemo } from './ExerciseDemo'
 import { RestTimer } from './RestTimer'
 import { Chevron, Icon, Segmented } from './kit'
 import { useWakeLock } from './useWakeLock'
-import { useUnit } from './appContext'
+import { useApp, useUnit } from './appContext'
+import { MeasureCard, WeighInCard } from './BodyCards'
+import { DayRing } from './DayRing'
 import { errorMessage } from './errorMessage'
 
 function equipmentOf(slot: Slot): Equipment {
@@ -88,6 +90,7 @@ type Props = { onOpenPrograms: () => void; onFocusChange: (focused: boolean) => 
 export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
   const [prefs] = useState(readPrefs)
   const unit = useUnit()
+  const health = useApp().consents.health
   const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [program, setProgram] = useState<Program | null>(null)
@@ -264,6 +267,12 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
           <p>Pick a ready-made template and change anything you like. Your first workout is a tap away.</p>
           <button className="primary" onClick={onOpenPrograms}>Choose a program</button>
         </div>
+        {health && (
+          <>
+            <DayRing />
+            <WeighInCard />
+          </>
+        )}
       </>
     )
   }
@@ -355,6 +364,14 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
         <button className="primary big" onClick={start}>{session ? 'Resume workout' : 'Start workout'}</button>
         {session && <button className="link center-self danger-text" onClick={discard}>Discard workout</button>}
       </section>
+
+      {health && (
+        <>
+          <DayRing />
+          <WeighInCard />
+          <MeasureCard />
+        </>
+      )}
 
       {upcoming.length > 0 && <h2 className="section-title">Upcoming</h2>}
       {upcoming.map((u, i) => {

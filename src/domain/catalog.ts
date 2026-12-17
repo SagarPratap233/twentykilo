@@ -101,3 +101,14 @@ function defaultStartKgG(e: Exercise): number {
 export function floorFor(e: Exercise, unit: WeightUnit = 'kg'): number {
   return floorG(unit, e.equipment)
 }
+
+// Display name for any exercise key: catalog name, or a custom one ("x_cable_fly" → "Cable fly")
+export function exerciseName(key: string): string {
+  const found = BY_ID.get(key)
+  if (found) return found.name
+  if (key.startsWith('x_')) {
+    const words = key.slice(2).replace(/_/g, ' ').trim()
+    return words ? words[0]!.toUpperCase() + words.slice(1) : 'Exercise'
+  }
+  return key
+}

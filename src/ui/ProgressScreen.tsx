@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { findExercise } from '../domain/catalog'
+import { exerciseName } from '../domain/catalog'
 import { formatWeight, gramsFromInput, inUnit, weightNumber, type WeightUnit } from '../domain/units'
-import { useUnit } from './appContext'
+import { useApp, useUnit } from './appContext'
+import { BodyProgress } from './BodyProgress'
 import { seriesByExercise, totalSeries, type Point } from '../domain/stats'
 import { loadHistory } from '../data/workouts'
-import { Chevron, Icon } from './kit'
+import { Chevron, Icon, Segmented } from './kit'
 import { errorMessage } from './errorMessage'
 
 // An estimate shouldn't look more precise than it is: nearest 0.5 kg / 1 lb
@@ -13,6 +14,20 @@ const rough = (g: number, unit: WeightUnit) =>
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 export function ProgressScreen() {
+  const health = useApp().consents.health
+  const [part, setPart] = useState<'strength' | 'body'>('strength')
+  return (
+    <>
+      <h1>Progress</h1>
+      {health && (
+        <Segmented label="Progress" value={part} options={[{ id: 'strength', label: 'Strength' }, { id: 'body', label: 'Body' }]} onChange={setPart} />
+      )}
+      {part === 'body' && health ? <BodyProgress /> : <StrengthProgress />}
+    </>
+  )
+}
+
+function StrengthProgress() {
   const [series, setSeries] = useState<Map<string, Point[]> | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
@@ -33,12 +48,11 @@ export function ProgressScreen() {
     }
   }, [])
 
-  if (error) return <><h1>Progress</h1><p className="error">{error}</p></>
-  if (!series) return <><h1>Progress</h1><p className="muted">Loading…</p></>
+  if (error) return <p className="error">{error}</p>
+  if (!series) return <p className="muted">Loading…</p>
   if (series.size === 0) {
     return (
       <>
-        <h1>Progress</h1>
         <div className="empty"><p>Log a few workouts and your strength trends will show up here.</p></div>
       </>
     )
@@ -47,12 +61,11 @@ export function ProgressScreen() {
   // Most recently trained first
   const entries = [...series.entries()].sort((a, b) => (b[1].at(-1)?.date ?? '').localeCompare(a[1].at(-1)?.date ?? ''))
   const q = query.trim().toLowerCase()
-  const visible = entries.filter(([key]) => (findExercise(key)?.name ?? key).toLowerCase().includes(q))
+  const visible = entries.filter(([key]) => (exerciseName(key)).toLowerCase().includes(q))
   const total = totalSeries(series)
 
   return (
     <>
-      <h1>Progress</h1>
       <label className="search">
         <Icon name="search" className="icon-sm" />
         <input type="search" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search exercises" />
@@ -85,7 +98,7 @@ export function ProgressScreen() {
               <li className="list-row stacked" key={key}>
                 <button className="row-button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen}>
                   <span className="grow">
-                    <span className="row-title">{findExercise(key)?.name ?? key}</span>
+                    <span className="row-title">{exerciseName(key)}</span>
                     <span className="row-hint">{formatWeight(latest.bestWeightG, unit)} × {latest.bestReps}</span>
                   </span>
                   <Sparkline values={points.map((p) => p.bestWeightG)} />

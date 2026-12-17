@@ -1,0 +1,95 @@
+import { supabase } from './supabase'
+import { OWNED_TABLES } from '../domain/ownedTables'
+import { CONSENT_VERSION, latestConsents, normaliseInvite, type ConsentKind, type Consents, type Profile } from '../domain/profile'
+
+type ProfileDb = {
+  sex: Profile['sex']
+  date_of_birth: string | null
+  height_mm: number | null
+  experience: Profile['experience']
+  goal: Profile['goal']
+  onboarded_at: string | null
+}
+
+const EMPTY_PROFILE: Profile = { sex: null, dateOfBirth: null, heightMm: null, experience: null, goal: null, onboardedAt: null }
+
+// 'ok' | 'used' | 'invalid' | 'full'. Safe to call before signing up.
+export async function checkInvite(code: string): Promise<string> {
+  const { data, error } = await supabase.rpc('check_invite', { p_code: normaliseInvite(code) })
+  if (error) throw error
+  return String(data)
+}
+
+export async function loadProfile(): Promise<Profile> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('sex, date_of_birth, height_mm, experience, goal, onboarded_at')
+    .maybeSingle()
+  if (error) throw error
+  const row = data as ProfileDb | null
+  if (!row) return EMPTY_PROFILE
+  return {
+    sex: row.sex,
+    dateOfBirth: row.date_of_birth,
+    heightMm: row.height_mm,
+    experience: row.experience,
+    goal: row.goal,
+    onboardedAt: row.onboarded_at,
+  }
+}
+
+export async function saveProfile(userId: string, p: Partial<Profile>): Promise<void> {
+  const row: Record<string, unknown> = { user_id: userId, updated_at: new Date().toISOString() }
+  if (p.sex !== undefined) row.sex = p.sex
+  if (p.dateOfBirth !== undefined) row.date_of_birth = p.dateOfBirth
+  if (p.heightMm !== undefined) row.height_mm = p.heightMm
+  if (p.experience !== undefined) row.experience = p.experience
+  if (p.goal !== undefined) row.goal = p.goal
+  if (p.onboardedAt !== undefined) row.onboarded_at = p.onboardedAt
+  const { error } = await supabase.from('profiles').upsert(row)
+  if (error) throw error
+}
+
+export async function loadConsents(): Promise<Consents> {
+  const { data, error } = await supabase.from('consents').select('kind, granted, created_at')
+  if (error) throw error
+  return latestConsents(
+    ((data ?? []) as { kind: ConsentKind; granted: boolean; created_at: string }[]).map((r) => ({
+      kind: r.kind,
+      granted: r.granted,
+      createdAt: r.created_at,
+    })),
+  )
+}
+
+// Appends a decision; history is never edited
+export async function recordConsents(decisions: Partial<Consents>): Promise<void> {
+  const rows = Object.entries(decisions).map(([kind, granted]) => ({ kind, granted, text_version: CONSENT_VERSION }))
+  if (rows.length === 0) return
+  const { error } = await supabase.from('consents').insert(rows)
+  if (error) throw error
+}
+
+
+// "Download my data": one JSON document with every row the user owns
+export async function exportMyData(email: string): Promise<string> {
+  const out: Record<string, unknown> = { exported_at: new Date().toISOString(), email }
+  for (const table of OWNED_TABLES) {
+    const { data, error } = await supabase.from(table).select('*')
+    if (error) {
+      // A table from a later migration may not exist yet on this database
+      if (/does not exist|schema cache|PGRST205/i.test(error.message)) continue
+      throw error
+    }
+    // household_measures also holds shared defaults (user_id null); only export the user's own
+    out[table] = table === 'household_measures' ? (data ?? []).filter((r: { user_id?: string | null }) => r.user_id) : data
+  }
+  return JSON.stringify(out, null, 2)
+}
+
+// Deletes the account and, through cascades, every row that belongs to it. Then signs out locally.
+export async function deleteMyAccount(): Promise<void> {
+  const { error } = await supabase.rpc('delete_my_account')
+  if (error) throw error
+  await supabase.auth.signOut({ scope: 'local' })
+}

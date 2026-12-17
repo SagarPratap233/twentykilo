@@ -1,0 +1,136 @@
+// ai-parse: the only code that talks to Claude. Every AI feature in the app calls this with { action, payload }.
+// Order of checks: signed in → AI consent → valid request → quota → Claude (30 s) → validated JSON → usage logged.
+// Logs token counts only: never the user's text, images or files.
+import Anthropic from '@anthropic-ai/sdk'
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
+import { createClient } from '@supabase/supabase-js'
+import { HANDLERS, runValidated, type Attempt, type Handler } from './handlers.ts'
+import { RequestBody } from './schemas.ts'
+
+const TIMEOUT_MS = 30_000
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+
+// Errors the app shows as-is (plain English) or maps by code; nothing technical leaves this function
+function reply(status: number, body: Record<string, unknown>): Response {
+  return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
+}
+const fail = (status: number, code: string, message: string) => reply(status, { error: { code, message } })
+
+const prompts = new Map<string, string>()
+async function systemPrompt(name: string): Promise<string> {
+  let text = prompts.get(name)
+  if (!text) {
+    text = await Deno.readTextFile(new URL(`./prompts/${name}.md`, import.meta.url))
+    prompts.set(name, text)
+  }
+  return text
+}
+
+const anthropic = new Anthropic({
+  apiKey: Deno.env.get('ANTHROPIC_API_KEY'), // a Supabase secret; never in the app
+  timeout: TIMEOUT_MS,
+  maxRetries: 0, // we retry once ourselves, on invalid output; the deadline below covers both tries
+})
+
+async function askClaude(handler: Handler, payload: unknown, signal: AbortSignal): Promise<Attempt> {
+  const response = await anthropic.messages.parse(
+    {
+      model: handler.model,
+      max_tokens: handler.maxTokens,
+      system: await systemPrompt(handler.prompt),
+      messages: [{ role: 'user', content: handler.content(payload as never) }],
+      output_config: { format: zodOutputFormat(handler.output), effort: 'low' },
+    },
+    { signal },
+  )
+  return {
+    parsed: response.stop_reason === 'end_turn' ? response.parsed_output : null,
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+  }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
+  if (req.method !== 'POST') return fail(405, 'method', 'Use POST.')
+
+  // 1. Signed in: a Supabase client acting as the caller, so RLS and auth.uid() apply to everything below
+  const authorization = req.headers.get('Authorization') ?? ''
+  const supabase = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_ANON_KEY') ?? Deno.env.get('SUPABASE_PUBLISHABLE_KEY') ?? '',
+    { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } },
+  )
+  const { data: userData, error: userError } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
+  if (userError || !userData.user) return fail(401, 'auth', 'Your session has expired. Sign out and sign back in.')
+
+  // 2. Consent (c): sending content to Claude
+  const { data: consent, error: consentError } = await supabase.rpc('has_consent', { p_kind: 'ai' })
+  if (consentError) return fail(500, 'server', 'Something went wrong. Please try again.')
+  if (consent !== true) return fail(403, 'TK_AI_CONSENT', 'AI reading is turned off in Settings → Privacy.')
+
+  // 3. A known action with a valid payload
+  let body: unknown
+  try {
+    body = await req.json()
+  } catch {
+    return fail(400, 'request', 'That request could not be read.')
+  }
+  const parsedBody = RequestBody.safeParse(body)
+  const handler = parsedBody.success ? HANDLERS[parsedBody.data.action] : undefined
+  if (!parsedBody.success || !handler) return fail(400, 'request', 'Unknown AI action.')
+  const payload = handler.payload.safeParse(parsedBody.data.payload)
+  if (!payload.success) return fail(400, 'request', 'That file or text is not something AI reading can take.')
+
+  // 4. Quota: checked and recorded in one transaction
+  const { data: quota, error: quotaError } = await supabase.rpc('consume_ai_quota', { p_action: handler.quota })
+  if (quotaError) {
+    if (/TK_AI_LIMIT/.test(quotaError.message)) {
+      return fail(429, 'TK_AI_LIMIT', "You've used your AI allowance for this for now. You can still enter it by hand.")
+    }
+    return fail(500, 'server', 'Something went wrong. Please try again.')
+  }
+  const usageId = (quota as { id: number; remaining: number }).id
+  const remaining = (quota as { id: number; remaining: number }).remaining
+
+  // 5. Claude, with one retry on invalid output, inside one 30 s deadline
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
+  let result: Awaited<ReturnType<typeof runValidated>> | null = null
+  let failure: { status: number; code: string; message: string } | null = null
+  try {
+    result = await runValidated(handler, () => askClaude(handler, payload.data, controller.signal))
+    if (!result.ok) failure = { status: 422, code: 'TK_AI_UNREADABLE', message: "AI couldn't read that clearly. Try again or enter it by hand." }
+  } catch (err) {
+    failure =
+      controller.signal.aborted
+        ? { status: 504, code: 'TK_AI_TIMEOUT', message: 'AI reading took too long. Try again or enter it by hand.' }
+        : err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError
+          ? { status: 503, code: 'TK_AI_BUSY', message: 'AI reading is busy right now. Try again in a minute or enter it by hand.' }
+          : { status: 502, code: 'TK_AI_ERROR', message: 'AI reading is unavailable right now. You can enter it by hand.' }
+    // Status and class only: the error message could echo the request
+    console.error('ai-parse', handler.quota, err instanceof Anthropic.APIError ? err.status : (err as Error).name)
+  } finally {
+    clearTimeout(timer)
+  }
+
+  // 6. Log tokens; a failed call gives the quota slot back (ok = false is not counted)
+  await supabase.rpc('finish_ai_usage', {
+    p_id: usageId,
+    p_model: handler.model,
+    p_input: result?.inputTokens ?? 0,
+    p_output: result?.outputTokens ?? 0,
+    p_ok: result?.ok === true,
+  })
+
+  if (failure || !result?.ok) {
+    const f = failure ?? { status: 422, code: 'TK_AI_UNREADABLE', message: "AI couldn't read that clearly. Enter it by hand." }
+    return fail(f.status, f.code, f.message)
+  }
+  return reply(200, { data: result.data, remaining })
+})

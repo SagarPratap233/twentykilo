@@ -1,0 +1,9 @@
+"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_lbs","reps","distance_miles","duration_seconds","rpe"
+"Push","2 Nov 2026, 18:30","2 Nov 2026, 19:20","","Bench Press (Barbell)",,"",0,"warmup",45,10,,,
+"Push","2 Nov 2026, 18:30","2 Nov 2026, 19:20","","Bench Press (Barbell)",,"",1,"normal",135,5,,,
+"Push","2 Nov 2026, 18:30","2 Nov 2026, 19:20","","Bench Press (Barbell)",,"",2,"normal",135,5,,,
+"Push","2 Nov 2026, 18:30","2 Nov 2026, 19:20","","Lateral Raise (Dumbbell)",,"",0,"normal",20,12,,,
+"Pull","4 Nov 2026, 18:30","4 Nov 2026, 19:15","","Deadlift (Barbell)",,"",0,"normal",225,5,,,
+"Pull","4 Nov 2026, 18:30","4 Nov 2026, 19:15","","Pull Up",,"",0,"normal",,8,,,
+"Push","9 Nov 2026, 18:35","9 Nov 2026, 19:20","","Bench Press (Barbell)",,"",0,"normal",140,5,,,
+"Push","9 Nov 2026, 18:35","9 Nov 2026, 19:20","","Bench Press (Barbell)",,"",1,"normal",140,4,,,

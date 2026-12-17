@@ -157,7 +157,15 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-    "analytics": {
+    // Edge Functions. ai-parse is the only thing that talks to Claude; its prompts ship with it.
+  "functions": {
+    "ai-parse": {
+      "verify_jwt": true,
+      "static_files": ["./functions/ai-parse/prompts/*.md"]
+    }
+  },
+
+  "analytics": {
       "enabled": false,
       "max_namespaces": 5,
       "max_tables": 10,

@@ -1,0 +1,185 @@
+{
+  "about": "Meals for the AI food-logging evaluation (npm run eval:meals). These 10 are STARTER cases: 'expected' is computed from the starter food database for the stated amounts, not from weighed food. Replace or add real meals as testers log them: weigh each item, record true protein and kcal from the label or INDB, and set weighed to true.",
+  "meals": [
+    {
+      "text": "2 rotis, 1 katori plain dal, 150 g paneer bhurji",
+      "expected": {
+        "kcal": 789,
+        "protein_g": 38.4
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "roti",
+          "grams": 80
+        },
+        {
+          "food": "dal",
+          "grams": 150
+        },
+        {
+          "food": "bhurji",
+          "grams": 150
+        }
+      ]
+    },
+    {
+      "text": "3 boiled eggs and 2 slices of white bread",
+      "expected": {
+        "kcal": 381,
+        "protein_g": 23.9
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "egg",
+          "grams": 150
+        },
+        {
+          "food": "bread",
+          "grams": 56
+        }
+      ]
+    },
+    {
+      "text": "1 scoop whey protein in 250 ml milk",
+      "expected": {
+        "kcal": 280,
+        "protein_g": 33.0
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "whey",
+          "grams": 32
+        },
+        {
+          "food": "milk",
+          "grams": 250
+        }
+      ]
+    },
+    {
+      "text": "200 g grilled chicken breast with 1 katori rice",
+      "expected": {
+        "kcal": 525,
+        "protein_g": 66.0
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "chicken",
+          "grams": 200
+        },
+        {
+          "food": "rice",
+          "grams": 150
+        }
+      ]
+    },
+    {
+      "text": "2 idli with 1 katori sambar",
+      "expected": {
+        "kcal": 214,
+        "protein_g": 8.1
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "idli",
+          "grams": 80
+        },
+        {
+          "food": "sambar",
+          "grams": 150
+        }
+      ]
+    },
+    {
+      "text": "1 plate poha",
+      "expected": {
+        "kcal": 390,
+        "protein_g": 7.5
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "poha",
+          "grams": 300
+        }
+      ]
+    },
+    {
+      "text": "1 bowl rajma curry and 1 plate rice",
+      "expected": {
+        "kcal": 675,
+        "protein_g": 21.8
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "rajma",
+          "grams": 250
+        },
+        {
+          "food": "rice",
+          "grams": 250
+        }
+      ]
+    },
+    {
+      "text": "200 g curd and 1 banana",
+      "expected": {
+        "kcal": 225,
+        "protein_g": 7.5
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "curd",
+          "grams": 200
+        },
+        {
+          "food": "banana",
+          "grams": 118
+        }
+      ]
+    },
+    {
+      "text": "50 g dry soya chunks cooked with 1 tsp oil",
+      "expected": {
+        "kcal": 217,
+        "protein_g": 26.0
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "soya",
+          "grams": 50
+        },
+        {
+          "food": "oil",
+          "grams": 5
+        }
+      ]
+    },
+    {
+      "text": "2 plain parathas with 100 g curd",
+      "expected": {
+        "kcal": 588,
+        "protein_g": 15.1
+      },
+      "weighed": false,
+      "breakdown": [
+        {
+          "food": "paratha",
+          "grams": 160
+        },
+        {
+          "food": "curd",
+          "grams": 100
+        }
+      ]
+    }
+  ]
+}

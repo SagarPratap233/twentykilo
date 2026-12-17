@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { formatWeight, gramsFromInput, parseDecimal, weightNumber, type WeightUnit } from '../domain/units'
+import { formatWeight, gramsFromInput, mmFromHeight, parseDecimal, weightNumber, type HeightUnit, type WeightUnit } from '../domain/units'
 
 // Keeps what the user is typing (including an empty box or "2.") and only reports valid numbers.
 // Without this, clearing a field snaps the old value straight back in.
@@ -104,5 +104,55 @@ export function DecimalField({ label, value, suffix, min = 0, max = Number.MAX_S
       </span>
       {invalid && <span className="error">Enter a number{max < Number.MAX_SAFE_INTEGER ? ` from ${min} to ${max}` : ''}</span>}
     </label>
+  )
+}
+
+type HeightFieldProps = { mm: number | null; unit: HeightUnit; onChange: (mm: number | null) => void }
+
+// Height in cm, or feet + inches. Reports whole millimetres; null while empty or out of range.
+export function HeightField({ mm, unit, onChange }: HeightFieldProps) {
+  const totalIn = mm === null ? null : mm / 25.4
+  const [cm, setCm] = useState(mm === null ? '' : String(Math.round(mm / 10)))
+  const [ft, setFt] = useState(totalIn === null ? '' : String(Math.floor(Math.round(totalIn) / 12)))
+  const [inch, setInch] = useState(totalIn === null ? '' : String(Math.round(totalIn) % 12))
+  const ok = (v: number) => v >= 1000 && v <= 2500
+  function report(next: number | null) {
+    onChange(next !== null && ok(next) ? next : null)
+  }
+  if (unit === 'cm') {
+    const v = parseDecimal(cm)
+    const invalid = cm.trim() !== '' && (v === null || !ok(mmFromHeight('cm', v)))
+    return (
+      <label className="field">
+        Height
+        <span className="input-suffix">
+          <input type="text" inputMode="decimal" autoComplete="off" value={cm} aria-invalid={invalid}
+            onChange={(e) => { setCm(e.target.value); const n = parseDecimal(e.target.value); report(n === null ? null : mmFromHeight('cm', n)) }} />
+          <span className="suffix">cm</span>
+        </span>
+        {invalid && <span className="error">Enter 100–250 cm</span>}
+      </label>
+    )
+  }
+  const f = Number(ft)
+  const i = inch.trim() === '' ? 0 : Number(inch)
+  const invalid = ft.trim() !== '' && (!Number.isInteger(f) || !Number.isFinite(i) || i < 0 || i >= 12 || !ok(mmFromHeight('ftin', f, i)))
+  return (
+    <div className="field">
+      Height
+      <div className="grid2">
+        <span className="input-suffix">
+          <input type="text" inputMode="numeric" aria-label="Feet" value={ft} aria-invalid={invalid}
+            onChange={(e) => { setFt(e.target.value); report(mmFromHeight('ftin', Number(e.target.value), i)) }} />
+          <span className="suffix">ft</span>
+        </span>
+        <span className="input-suffix">
+          <input type="text" inputMode="numeric" aria-label="Inches" value={inch} aria-invalid={invalid}
+            onChange={(e) => { setInch(e.target.value); report(mmFromHeight('ftin', f, Number(e.target.value || 0))) }} />
+          <span className="suffix">in</span>
+        </span>
+      </div>
+      {invalid && <span className="error">Enter a height from 3′ 4″ to 8′ 2″</span>}
+    </div>
   )
 }

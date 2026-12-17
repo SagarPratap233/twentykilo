@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { findExercise } from '../domain/catalog'
+import { exerciseName } from '../domain/catalog'
 import { formatDuration, summarizeSets } from '../domain/summary'
 import { deleteWorkout, loadHistory, type HistoryWorkout, type SetRow } from '../data/workouts'
 import { Segmented } from './kit'
@@ -115,7 +115,7 @@ export function HistoryScreen() {
             <ul className="list">
               {groupByExercise(w.sets).map((g, i) => (
                 <li className="list-row" key={`${g.key}-${i}`}>
-                  <span className="row-title grow">{findExercise(g.key)?.name ?? g.key}</span>
+                  <span className="row-title grow">{exerciseName(g.key)}</span>
                   <span className="row-value">
                     {summarizeSets(g.sets.map((s) => ({ weightG: s.weightG, reps: s.done, timed: s.kind === 'timed', group: s.kind })), unit)}
                   </span>

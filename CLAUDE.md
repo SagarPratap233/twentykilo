@@ -92,13 +92,20 @@ Rules for every v2 step:
 
 Step progress:
 
-- **Step 0 (repo, staging, secrets):** code side done: `.env.example`, `.env` untracked, gitleaks in CI (`.gitleaks.toml`), Supabase CLI config + db scripts, Sentry, README, MIT licence, stray root `ProgramsScreen.tsx` removed. Still needs the dashboard parts: staging project, applying 0001/0002 to staging, Sentry DSN, host env vars.
+- **Step 0 (repo, staging, secrets):** code side done: `.env.example`, `.env` untracked, gitleaks in CI (`.gitleaks.toml`), Supabase CLI config + db scripts, Sentry, README, MIT licence. Still needs the dashboard parts.
+- **Step 1 (v1 fixes) / Step 2 (kg/lb, `0003`):** done. Weights in grams; `src/domain/units.ts` does display and loadable rounding.
+- **Step 3 (`0004`):** invite codes + 5-account limit + 18+ age gate in DB triggers; `profiles`, append-only `consents`, `delete_my_account()`. UI: invite/DOB at sign-up (`check_invite` pre-check), `ConsentScreen` (3 separate boxes), `OnboardingScreen`, `PrivacyScreen`, Settings → Profile/Privacy/Your data (download JSON, delete account with typed DELETE). `src/domain/ownedTables.ts` lists every user table; a DB test fails if one is missing.
+- **Step 4 (`0005`):** `ai_limits`, `ai_usage`, `consume_ai_quota` (advisory lock), `finish_ai_usage`, `ai_quota_status`. Edge Function `supabase/functions/ai-parse` (handlers table in `handlers.ts`, zod schemas in `schemas.ts`, prompts in `prompts/*.md`, Haiku for text, Sonnet for images/PDF, one retry on invalid output, 30 s deadline, tokens only logged). Client: `src/data/ai.ts`, `useAiQuota`, `PhotoPicker` (resize to 1568 px JPEG 80%, cover boxes). Checked by `tsconfig.functions.json` (Deno shim) and `src/__ai__/handlers.test.ts`.
+- **Step 5 (`0006`):** `imports`, `saved_mappings`, `workouts.import_id` (cascade), `import_workouts` and `remove_import` RPCs. `src/domain/importMapping.ts` (known Strong/Hevy/StrongLifts layouts, deterministic workout ids, program + fail streaks from history). Fixtures in `src/domain/__fixtures__/imports/` are synthetic: replace with real anonymised exports.
+- **Step 6 (`0007`):** `body_weights`, `measurements`; `src/domain/trend.ts` (EMA α=0.1/day, gap-aware, `losingTooFast`). Today: weigh-in + weekly measurement cards. Progress → Body chart with tap-to-edit.
+- **Step 7 (`0008`):** versioned `targets`; `src/domain/targets.ts` (Mifflin/Katch, floors, 1%/week cap, formula steps). `GoalScreen` with "How this is calculated". Activity is a fixed 1.375 until steps (Step 10).
+- **Step 8 (`0009`):** `foods` (shared, read-only; 44 approximate starter foods), `household_measures` (shared + per-user), `food_entries` (client ids, offline queue), `recipes`, `saved_meals`, `food_favourites`, `user_settings.day_start_hour`. `src/domain/nutrition.ts`, `mealDraft.ts`. Food tab, meal builder, recipes, ring on Today. `scripts/seed-foods.mjs` loads INDB/IFCT from a file you download (licence: check first; repo holds no data).
+- **Step 9:** ai-parse handlers `meal_text`, `meal_image`, `meal_label`, `meal_match`; review cards (numbers come from: the user's own > printed label > food DB × grams > AI estimate, which is labelled and must be checked; every item has "Edit numbers"; protein-heavy foods need grams confirmed; corrections save "my katori"). Food tab is describe-first when AI consent is on; offline typed meals queue. Eval: `tests/eval/meals.json` (10 starter meals, not weighed) + `npm run eval:meals` (needs `EVAL_EMAIL`/`EVAL_PASSWORD`).
+- **Steps 10–15:** not started.
 
 ## Open items
 
 - `.env` (Supabase URL + publishable key only) was committed in `dbc92af` and is in public history. The publishable key is designed to be public, so the risk is low; rotate it or purge history if a clean history matters.
 - The main JS bundle is just over Vite's 500 kB warning (~149 kB gzipped); consider code-splitting later.
-- No "forgot password" flow.
-- History loads the latest 200 workouts with no paging.
 - Not tested against the real Supabase project from here: saving a workout, deleting data, sign-up email, Resume after the app is closed, wake lock on iOS (needs 16.4+).
-- Not built: adding an extra set mid-workout, kg/lb units, Apple Health, body-weight tracking.
+- Not built: Apple Health / Health Connect steps (Step 10), BCA (Step 11), adaptive targets (Step 12).

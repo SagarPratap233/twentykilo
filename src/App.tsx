@@ -5,11 +5,15 @@ import { AuthScreen } from './ui/AuthScreen'
 import { SetPasswordScreen } from './ui/SetPasswordScreen'
 import { SignedInApp } from './ui/SignedInApp'
 
+// Read before Supabase clears the link, so a reset email always lands on "set a new password"
+// even if the PASSWORD_RECOVERY event fires before we subscribe
+const openedFromResetEmail = /(^|[#&?])type=recovery(&|$)/.test(window.location.hash + window.location.search)
+
 // Decides between sign-in, "set a new password" (from a reset email) and the app itself
 export default function App() {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
-  const [recovering, setRecovering] = useState(false)
+  const [recovering, setRecovering] = useState(openedFromResetEmail)
 
   useEffect(() => {
     // Restore a saved session when the app opens.
