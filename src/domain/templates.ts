@@ -1,5 +1,6 @@
 import { defaultStartWeightG, findExercise } from './catalog'
-import { newSlot, type Goal, type Program } from './programs'
+import { newSlot, programForUnit, type Goal, type Program } from './programs'
+import type { WeightUnit } from './units'
 import type { SetStructure } from './sets'
 
 type TemplateExercise = string | { id: string; structure: SetStructure }
@@ -71,8 +72,8 @@ export const TEMPLATES: Template[] = [
 ]
 
 // lastWeightsG: your most recent working weight per exercise, so a new program starts where you are
-export function createFromTemplate(t: Template, newId: () => string, lastWeightsG: Record<string, number>): Program {
-  return {
+export function createFromTemplate(t: Template, newId: () => string, lastWeightsG: Record<string, number>, unit: WeightUnit = 'kg'): Program {
+  const program: Program = {
     id: newId(),
     name: t.name,
     goal: t.goal,
@@ -86,11 +87,12 @@ export function createFromTemplate(t: Template, newId: () => string, lastWeights
         const exerciseId = typeof item === 'string' ? item : item.id
         const ex = findExercise(exerciseId)
         if (!ex) throw new Error(`Template uses unknown exercise "${exerciseId}"`)
-        const slot = newSlot(ex, t.goal, newId(), lastWeightsG[ex.id] ?? defaultStartWeightG(ex))
+        const slot = newSlot(ex, t.goal, newId(), lastWeightsG[ex.id] ?? defaultStartWeightG(ex, unit))
         return typeof item === 'string' ? slot : { ...slot, structure: item.structure }
       }),
     })),
   }
+  return programForUnit(program, unit)
 }
 
 export function blankProgram(newId: () => string): Program {

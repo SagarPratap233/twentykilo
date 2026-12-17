@@ -1,0 +1,104 @@
+# TwentyKilo
+
+A mobile-first PWA strength-training log: pick or build a program, log sets with one tap, and let the app add weight when you earn it. React 19 + TypeScript + Vite, Supabase (Postgres + Auth) as the backend, installed to the iPhone home screen.
+
+## Commands
+
+```bash
+npm run dev        # Vite dev server
+npm run test:run   # Vitest, once (domain logic only, node environment)
+npm run lint       # oxlint
+npm run build      # tsc -b && vite build. tsc fails on unused variables, so this is the real gate
+npm run db:staging # push supabase/migrations to staging (add -- --dry-run to preview)
+npm run db:prod    # same for production; asks you to type "prod" first
+```
+
+Before calling any change done, run all three: `npx tsc -b && npm run lint && npm run test:run`.
+
+Copy [.env.example](.env.example) to `.env` (git-ignored). The app needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` ([src/data/supabase.ts](src/data/supabase.ts) throws at startup without them); `VITE_SENTRY_DSN` is optional. `SUPABASE_STAGING_DB_URL` / `SUPABASE_PROD_DB_URL` are only for the db scripts. Every new env var goes in `.env.example` with a `<placeholder>`.
+
+## Layout
+
+```
+src/domain/   Pure logic, no React, no I/O. Every module has a *.test.ts next to it.
+  catalog.ts      Exercise list (muscles, equipment, increment, demo image id), floorFor()
+  programs.ts     Program/Workout/Slot types, validation, pickWorkout(), weekly sets per muscle
+  templates.ts    Starter programs (Full Body A/B, Strength + accessories, Upper/Lower, PPL)
+  sets.ts         Set structures (straight, pyramid, top+back-off, rep range, AMRAP, timed), planSets(), progressSlot()
+  progression.ts  nextState(): add weight on success, deload 10% after 3 failures, never below floorG
+  plates.ts       kg() display formatting, plates per side, warm-up sets
+  restTimer.ts    restAfter(), restFor(), secondsLeft(), formatClock()
+  stats.ts        Estimated 1RM, per-exercise series, latest weights, squat+bench+deadlift total
+  summary.ts      Compact set text ("5×5 72.5kg", "1×5 75kg, 3×8 65kg"), duration estimate, upcoming workouts
+src/data/     Supabase calls and on-device storage
+  workouts.ts     History, slot state, save_session RPC, delete
+  programs.ts     Programs and user_settings (active program, rotation index)
+  draft.ts        In-progress workout kept in localStorage (survives iOS killing the app)
+  prefs.ts        Per-phone settings in localStorage (rest timer, warm-up, keep awake, rest lengths)
+src/ui/       Screens and shared components
+  WorkoutScreen.tsx  "Today" tab: overview + Start, then a full-screen SessionView
+  ProgramsScreen.tsx / ProgramEditor.tsx, HistoryScreen.tsx, ProgressScreen.tsx, SettingsScreen.tsx, AuthScreen.tsx
+  kit.tsx            Segmented, Chevron, Icon, ToggleRow, SelectRow
+  useWakeLock.ts     Keeps the screen on during a workout
+src/index.css  The only stylesheet. Design tokens are CSS variables at the top of :root.
+src/monitoring.ts  Sentry setup (errors only, dataCollection all off); CrashScreen.tsx is the error-boundary fallback
+scripts/db-push.mjs  Used by npm run db:staging / db:prod
+supabase/migrations/  0001 (v0 schema) and 0002 (programs, per-set rows, slot state, save_session)
+```
+
+## Rules that matter
+
+- **Weights are whole grams** everywhere (`27500` = 27.5 kg). Convert only for display via `kg()` / `formatKg()`.
+- **Domain code stays pure.** Logic goes in `src/domain` with a test, and UI calls it. Don't put progression or formatting math in components.
+- **Progress is per slot, not per exercise.** "Squat 5×5" and "Squat 3×8" in different workouts progress independently (`slot_state` table).
+- **Saving is idempotent.** The workout id is generated on the phone; `save_session` ignores a repeated id, so a retried save never double-applies progression. The save runs as one transaction.
+- **Security is RLS.** The publishable key is public; every table is owner-only via row-level security. Any new table needs RLS and the same "owner only" policy.
+- **Barbell floor.** Barbell weights never go below the 20 kg empty bar: in progression (deload), in planned back-off/pyramid sets (`planSets(..., floorG)`), and in the − button. Other equipment floors at 0.
+- **Rest timer stores the end time** (`restEndsAt`), not a countdown, because iOS pauses JavaScript in the background.
+- **Device prefs live in localStorage** (`prefs.ts`) and are validated on read. Anything that must sync across devices belongs in Supabase.
+- **Copy is plain English** for a lifter, not a developer: "Couldn't save… your workout is kept on this phone", not error codes.
+- **Theme:** single dark theme, yellow accent (`--accent`). Inspired by common fitness-app layouts but with its own identity; don't copy another app's branding, colours or names.
+
+## Gotcha: pasted code gets mangled
+
+Code pasted from a rendered chat has broken this repo twice:
+- `${...}` in template literals lost the `$`, and the text between them lost spaces and underscores (Markdown treated `$…$` as math). Symptom: `tsc` reports "declared but never read" for variables that should be interpolated.
+- A stray `css` line at the top of `index.css` (from a ```` ```css ```` fence) silently disabled the whole `:root` theme.
+
+If something renders as literal code text or the theme disappears, check for this first.
+
+## History of the work so far
+
+Commits T1–T7 / V1 built the base: setup + PWA + CI, the progression engine, Supabase schema with RLS, auth, a 5×5 A/B workout screen, history and exercise demos. Later work (not all committed yet):
+
+1. **Programs (v1).** Replaced fixed 5×5 A/B with user programs: templates, a full editor (exercises from a catalog, set structures, progression methods, rest, warm-ups, rotation or fixed weekdays, weekly-sets-per-muscle check), migration `0002_programs.sql`.
+2. **Bug-fix pass.** Restored mangled template literals; added `floorG` to `nextState` so dumbbells can deload below 20 kg; fixed the disabled theme; number fields in the editor can now be cleared; unsaved-changes prompt; unique workout names; scroll-to-top on tab/editor change; sign-up "check your email" message; session-restore error no longer hangs on "Loading…"; failed history delete no longer hides the list; rounded 1RM display; back-off sets floored at the empty bar.
+3. **Two-layer workout flow.** "Today" shows the workout before you start (summary per exercise with ↑/↓ vs last time, estimated duration and finish time, workout picker, upcoming workouts with real dates for weekday programs, Resume/Discard for an unfinished one). "Start workout" opens a full-screen session with Workout | Warm-up tabs, tap-to-expand exercise tools, and a bottom bar (Note, elapsed time, Finish). The workout clock now starts at Start, not when the screen loads.
+4. **Screens redesigned.** History: List / Calendar / Notes. Progress: search, Total, trend lines, tap for details. Settings: grouped rows with toggles. Programs: active program section, tags, template cards. Floating pill tab bar.
+5. **Settings-driven rest timer.** Rest timer on/off, one rest length for every exercise or per-exercise from the program, and extra rest after a missed set. Higher-contrast cards and dividers.
+
+## v2
+
+v2 is built step by step from a plan, against the requirements in [docs/v2-brd.md](docs/v2-brd.md) (the BRD; read the sections a step names before writing code, and ask if a requirement is unclear). Everything is built and tested on a **staging** Supabase project first and goes to production together at the end. Testers use both iPhone (PWA) and Android, so every feature must work on both.
+
+Rules for every v2 step:
+
+1. Read this file and the named BRD sections first.
+2. Pure logic goes in `src/domain` with tests; UI only calls it.
+3. One numbered migration per step (`0003_…`, `0004_…`). Every new table gets owner-only RLS (same "owner only" policy as the existing tables).
+4. Weights in whole grams; display through the formatting helpers (`formatWeight` once units land in Step 2).
+5. No secrets in code, ever: the repo is public. New env vars go in `.env.example` with a placeholder; server-side keys (e.g. the Anthropic API key) are Supabase secrets, never `VITE_` vars.
+6. Finish with `npx tsc -b && npm run lint && npm run test:run` passing, then summarise what changed and what to test by hand on both phones.
+
+Step progress:
+
+- **Step 0 (repo, staging, secrets):** code side done: `.env.example`, `.env` untracked, gitleaks in CI (`.gitleaks.toml`), Supabase CLI config + db scripts, Sentry, README, MIT licence, stray root `ProgramsScreen.tsx` removed. Still needs the dashboard parts: staging project, applying 0001/0002 to staging, Sentry DSN, host env vars.
+
+## Open items
+
+- `.env` (Supabase URL + publishable key only) was committed in `dbc92af` and is in public history. The publishable key is designed to be public, so the risk is low; rotate it or purge history if a clean history matters.
+- The main JS bundle is just over Vite's 500 kB warning (~149 kB gzipped); consider code-splitting later.
+- No "forgot password" flow.
+- History loads the latest 200 workouts with no paging.
+- Not tested against the real Supabase project from here: saving a workout, deleting data, sign-up email, Resume after the app is closed, wake lock on iOS (needs 16.4+).
+- Not built: adding an extra set mid-workout, kg/lb units, Apple Health, body-weight tracking.

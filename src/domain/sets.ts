@@ -1,4 +1,5 @@
 import { nextState, type ExerciseState } from './progression'
+import { incrementForUnit, type Equipment, type WeightUnit } from './units'
 
 // How the sets of one exercise are laid out
 export type SetStructure =
@@ -20,6 +21,22 @@ export type PlannedSet = {
   weightG: number
   target: number    // reps, or seconds for timed sets
   minTarget: number // lowest result that still counts as a hit (bottom of a rep range)
+  extra?: boolean   // added mid-workout: saved to history, ignored by progression
+}
+
+// One more set like the last one, added during a workout
+export function addExtraSet(planned: PlannedSet[]): PlannedSet[] {
+  const last = planned[planned.length - 1]
+  if (!last) return planned
+  return [...planned, { ...last, extra: true }]
+}
+
+// Re-plan after a weight change, keeping any extra sets (at the new weight of the last planned set)
+export function replanKeepingExtras(s: SetStructure, previous: PlannedSet[], workingG: number, stepG: number, floorG = 0): PlannedSet[] {
+  const fresh = planSets(s, workingG, stepG, floorG)
+  const last = fresh[fresh.length - 1]
+  const extras = previous.filter((p) => p.extra)
+  return last ? [...fresh, ...extras.map(() => ({ ...last, extra: true }))] : fresh
 }
 
 export const STRUCTURE_LABELS: Record<StructureKind, string> = {
@@ -141,12 +158,19 @@ export function progressSlot(
   plannedSets: PlannedSet[],
   done: (number | null)[],
   floorG: number,
+  loadable?: { unit: WeightUnit; equipment: Equipment }, // round increments and deloads to this unit's plates
 ): ExerciseState {
   if (p.method === 'manual' || s.kind === 'timed') return state
+  // Extra sets added mid-workout never affect progression
+  const keep = plannedSets.map((set, i) => (set.extra ? -1 : i)).filter((i) => i !== -1)
+  plannedSets = keep.map((i) => plannedSets[i]!)
+  done = keep.map((i) => done[i] ?? null)
   const values = plannedSets.map((_, i) => done[i] ?? 0)
   // Turn each set into hit (1) or miss (0) so sets with different targets can share the linear rule
   const hits = plannedSets.map((set, i) => ((values[i] ?? 0) >= set.minTarget ? 1 : 0))
-  const rules = (targetSets: number) => ({ incrementG: p.incrementG, targetSets, targetReps: 1, floorG })
+  // In lb mode a 2.5 kg increment becomes 5 lb, so the next weight is always loadable
+  const incrementG = loadable ? incrementForUnit(p.incrementG, loadable.unit, loadable.equipment) : p.incrementG
+  const rules = (targetSets: number) => ({ incrementG, targetSets, targetReps: 1, floorG, ...loadable })
 
   switch (p.method) {
     case 'linear':
@@ -157,7 +181,7 @@ export function progressSlot(
     case 'double': {
       const allTop = plannedSets.every((set, i) => (values[i] ?? 0) >= set.target)
       return allTop
-        ? { workingWeightG: state.workingWeightG + p.incrementG, failStreak: 0 }
+        ? { workingWeightG: state.workingWeightG + incrementG, failStreak: 0 }
         : { ...state, failStreak: 0 }
     }
     default:

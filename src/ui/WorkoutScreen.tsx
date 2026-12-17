@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { findExercise, floorFor } from '../domain/catalog'
+import { findExercise } from '../domain/catalog'
 import { nextRotationIndex, pickWorkout, setCount, type Program, type Slot } from '../domain/programs'
-import { describeStructure, isHit, nextTapValue, planSets, progressSlot } from '../domain/sets'
-import { formatKg, kg, platesPerSide, warmupSets } from '../domain/plates'
+import { addExtraSet, describeStructure, isHit, nextTapValue, planSets, progressSlot, replanKeepingExtras } from '../domain/sets'
+import { platesPerSide, warmupSets } from '../domain/plates'
+import { floorG, formatWeight, loadableStepG, roundToLoadable, weightNumber, type Equipment, type WeightUnit } from '../domain/units'
 import { formatClock, restAfter, restFor } from '../domain/restTimer'
 import { latestWorkingWeights } from '../domain/stats'
 import { estimateDurationS, formatDuration, summarizeSets, upcomingWorkouts, type SummarySet } from '../domain/summary'
@@ -14,26 +15,31 @@ import { ExerciseDemo } from './ExerciseDemo'
 import { RestTimer } from './RestTimer'
 import { Chevron, Icon, Segmented } from './kit'
 import { useWakeLock } from './useWakeLock'
+import { useUnit } from './appContext'
 import { errorMessage } from './errorMessage'
 
-// Lightest weight this exercise can be loaded with (the empty bar for barbells)
-function floorOf(slot: Slot): number {
-  const ex = findExercise(slot.exerciseId)
-  return ex ? floorFor(ex) : 0
+function equipmentOf(slot: Slot): Equipment {
+  return findExercise(slot.exerciseId)?.equipment ?? 'machine'
 }
 
-// Weight step for this exercise: its progression increment, else the exercise default
-function stepFor(slot: Slot): number {
-  if (slot.progression.incrementG > 0) return slot.progression.incrementG
-  return findExercise(slot.exerciseId)?.incrementG || 2500
+// Lightest weight this exercise can be loaded with (the empty bar for barbells: 20 kg / 45 lb)
+function floorOf(slot: Slot, unit: WeightUnit): number {
+  return floorG(unit, equipmentOf(slot))
 }
 
-function buildSession(program: Program, index: number, states: SlotStates): Session {
+// Smallest loadable jump for this exercise in the user's unit (2.5 kg / 5 lb on a barbell)
+function stepFor(slot: Slot, unit: WeightUnit): number {
+  return loadableStepG(unit, equipmentOf(slot))
+}
+
+function buildSession(program: Program, index: number, states: SlotStates, unit: WeightUnit): Session {
   const workout = program.workouts[index] ?? program.workouts[0]
   if (!workout) throw new Error('This program has no workouts.')
   const slots: DraftSlot[] = workout.slots.map((slot) => {
-    const workingWeightG = states[slot.id]?.workingWeightG ?? slot.startWeightG
-    const planned = planSets(slot.structure, workingWeightG, stepFor(slot), floorOf(slot))
+    // Rounded to what can be loaded in the user's unit, so switching kg ↔ lb never shows 132.28 lb
+    const raw = states[slot.id]?.workingWeightG ?? slot.startWeightG
+    const workingWeightG = Math.max(floorOf(slot, unit), roundToLoadable(raw, unit, equipmentOf(slot)))
+    const planned = planSets(slot.structure, workingWeightG, stepFor(slot, unit), floorOf(slot, unit))
     return { slot, workingWeightG, planned, done: planned.map(() => null) }
   })
   // The id is created on the phone, so a retried save can never create a second workout
@@ -50,12 +56,11 @@ function buildSession(program: Program, index: number, states: SlotStates): Sess
 }
 
 // Warm-ups only make sense for barbell lifts heavier than the empty bar
-function warmupsFor(ds: DraftSlot) {
-  const ex = findExercise(ds.slot.exerciseId)
-  return ex?.equipment === 'barbell' && ds.slot.warmup ? warmupSets(ds.workingWeightG) : []
+function warmupsFor(ds: DraftSlot, unit: WeightUnit) {
+  return equipmentOf(ds.slot) === 'barbell' && ds.slot.warmup ? warmupSets(ds.workingWeightG, unit) : []
 }
 
-function planSummary(ds: DraftSlot): string {
+function planSummary(ds: DraftSlot, unit: WeightUnit): string {
   const timed = ds.slot.structure.kind === 'timed'
   return summarizeSets(
     ds.planned.map((p): SummarySet => ({
@@ -65,12 +70,13 @@ function planSummary(ds: DraftSlot): string {
       label: p.minTarget !== p.target ? `${p.minTarget}–${p.target}` : undefined,
       group: p.kind,
     })),
+    unit,
   )
 }
 
-function sessionDuration(s: Session, fixedRestS: number | null): number {
+function sessionDuration(s: Session, fixedRestS: number | null, unit: WeightUnit): number {
   return estimateDurationS(
-    s.slots.map((ds) => ({ sets: setCount(ds.slot.structure), restS: restFor(ds.slot.restS, fixedRestS), warmup: warmupsFor(ds).length > 0 })),
+    s.slots.map((ds) => ({ sets: setCount(ds.slot.structure), restS: restFor(ds.slot.restS, fixedRestS), warmup: warmupsFor(ds, unit).length > 0 })),
   )
 }
 
@@ -81,6 +87,7 @@ type Props = { onOpenPrograms: () => void; onFocusChange: (focused: boolean) => 
 
 export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
   const [prefs] = useState(readPrefs)
+  const unit = useUnit()
   const [reloadKey, setReloadKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [program, setProgram] = useState<Program | null>(null)
@@ -152,8 +159,8 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
   useWakeLock(inSession && prefs.keepAwake)
 
   const preview = useMemo(
-    () => (program && program.workouts.length > 0 ? buildSession(program, pickedIndex, states) : null),
-    [program, pickedIndex, states],
+    () => (program && program.workouts.length > 0 ? buildSession(program, pickedIndex, states, unit) : null),
+    [program, pickedIndex, states, unit],
   )
 
   function start() {
@@ -164,7 +171,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
     }
     setNotice(null)
     setError(null)
-    setSession(buildSession(program, pickedIndex, states))
+    setSession(buildSession(program, pickedIndex, states, unit))
     setInSession(true)
   }
 
@@ -191,15 +198,18 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
     try {
       let position = 0
       const sets: SetRow[] = logged.flatMap((s) =>
-        s.planned.map((set, i) => ({
-          slotId: s.slot.id,
-          exerciseKey: s.slot.exerciseId,
-          position: position++,
-          kind: set.kind,
-          weightG: set.weightG,
-          target: set.target,
-          done: s.done[i] ?? null,
-        })),
+        s.planned
+          .map((set, i) => ({ set, done: s.done[i] ?? null }))
+          .filter(({ set, done }) => !set.extra || done !== null) // an extra set you never did isn't history
+          .map(({ set, done }) => ({
+            slotId: s.slot.id,
+            exerciseKey: s.slot.exerciseId,
+            position: position++,
+            kind: set.kind,
+            weightG: set.weightG,
+            target: set.target,
+            done,
+          })),
       )
       const newStates = logged.map((s) => {
         const prior = states[s.slot.id]
@@ -207,7 +217,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
         const failStreak = prior && prior.workingWeightG === s.workingWeightG ? prior.failStreak : 0
         return {
           slotId: s.slot.id,
-          state: progressSlot(s.slot.structure, s.slot.progression, { workingWeightG: s.workingWeightG, failStreak }, s.planned, s.done, floorOf(s.slot)),
+          state: progressSlot(s.slot.structure, s.slot.progression, { workingWeightG: s.workingWeightG, failStreak }, s.planned, s.done, floorOf(s.slot, unit), { unit, equipment: equipmentOf(s.slot) }),
         }
       })
       await saveSession({
@@ -275,7 +285,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
 
   // ---- Today: what's on, and what's next ----
   const shown = session ?? preview
-  const durationS = sessionDuration(shown, prefs.fixedRestS)
+  const durationS = sessionDuration(shown, prefs.fixedRestS, unit)
   const upcoming = upcomingWorkouts(program, shown.workoutIndex, now, 3)
   // On a rest day, say when the next scheduled workout actually is
   const scheduledDay = program.workouts[shown.workoutIndex]?.weekday ?? null
@@ -330,7 +340,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
                 <span className="row-title grow">{ex?.name ?? ds.slot.exerciseId}</span>
                 <span className="row-value">
                   {trend && <Icon name={trend} className={`trend ${trend}`} />}
-                  {session ? `${done}/${ds.planned.length} sets` : planSummary(ds)}
+                  {session ? `${done}/${ds.planned.length} sets` : planSummary(ds, unit)}
                 </span>
               </li>
             )
@@ -350,7 +360,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
       {upcoming.map((u, i) => {
         const w = program.workouts[u.index]
         if (!w) return null
-        const next = buildSession(program, u.index, states)
+        const next = buildSession(program, u.index, states, unit)
         return (
           <section className="upcoming" key={`${u.index}-${i}`}>
             <div className="upcoming-head">
@@ -361,7 +371,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
               {next.slots.map((ds) => (
                 <li className="list-row" key={ds.slot.id}>
                   <span className="row-title grow">{findExercise(ds.slot.exerciseId)?.name ?? ds.slot.exerciseId}</span>
-                  <span className="row-value">{planSummary(ds)}</span>
+                  <span className="row-value">{planSummary(ds, unit)}</span>
                 </li>
               ))}
             </ul>
@@ -386,6 +396,7 @@ type SessionProps = {
 }
 
 function SessionView({ program, session, setSession, prefs, saving, error, onBack, onFinish }: SessionProps) {
+  const unit = useUnit()
   const [tab, setTab] = useState<'work' | 'warmup'>('work')
   const [openSlot, setOpenSlot] = useState<string | null>(null)
   const [openDemo, setOpenDemo] = useState<string | null>(null)
@@ -398,7 +409,7 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
     return () => clearInterval(interval)
   }, [])
 
-  const hasWarmups = prefs.warmup && session.slots.some((ds) => warmupsFor(ds).length > 0)
+  const hasWarmups = prefs.warmup && session.slots.some((ds) => warmupsFor(ds, unit).length > 0)
 
   function updateSlot(slotIndex: number, change: (s: DraftSlot) => DraftSlot, restEndsAt?: number) {
     setSession((prev) => {
@@ -415,9 +426,9 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
   function changeWeight(slotIndex: number, deltaG: number) {
     updateSlot(slotIndex, (s) => {
       // Never below what the equipment allows (a barbell can't weigh less than the empty bar)
-      const floorG = floorOf(s.slot)
+      const floorG = floorOf(s.slot, unit)
       const workingWeightG = Math.max(floorG, s.workingWeightG + deltaG)
-      return { ...s, workingWeightG, planned: planSets(s.slot.structure, workingWeightG, stepFor(s.slot), floorG) }
+      return { ...s, workingWeightG, planned: replanKeepingExtras(s.slot.structure, s.planned, workingWeightG, stepFor(s.slot, unit), floorG) }
     })
   }
 
@@ -430,6 +441,10 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
     // Store when rest ENDS: iOS pauses JavaScript in the background, the end time survives that
     const restEnd = value === null || !prefs.restTimer ? undefined : now + restAfter(restFor(ds.slot.restS, prefs.fixedRestS), isHit(set, value), prefs.extraAfterMissS) * 1000
     updateSlot(slotIndex, (s) => ({ ...s, done: s.done.map((d, i) => (i === setIndex ? value : d)) }), restEnd)
+  }
+
+  function addSet(slotIndex: number) {
+    updateSlot(slotIndex, (s) => ({ ...s, planned: addExtraSet(s.planned), done: [...s.done, null] }))
   }
 
   function setAmrap(slotIndex: number, setIndex: number, raw: string) {
@@ -478,7 +493,7 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
         <>
           <p className="muted">Light sets to get the bar path grooved. They're not saved or counted for progression.</p>
           {session.slots.map((ds) => {
-            const sets = warmupsFor(ds)
+            const sets = warmupsFor(ds, unit)
             if (sets.length === 0) return null
             const done = session.warmupDone?.[ds.slot.id] ?? []
             const name = findExercise(ds.slot.exerciseId)?.name ?? ds.slot.exerciseId
@@ -486,7 +501,7 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
               <section className="exercise" key={ds.slot.id}>
                 <div className="exercise-head static">
                   <span className="exercise-name">{name}</span>
-                  <span className="exercise-sum">to {formatKg(ds.workingWeightG)}</span>
+                  <span className="exercise-sum">to {formatWeight(ds.workingWeightG, unit)}</span>
                 </div>
                 <div className="sets">
                   {sets.map((w, i) => (
@@ -494,12 +509,12 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
                       <button
                         className={`set ${done[i] ? 'done' : ''}`}
                         onClick={() => toggleWarmup(ds.slot.id, i, sets.length)}
-                        aria-label={`${name} warm-up ${i + 1}: ${kg(w.weightG)} kg × ${w.reps}`}
+                        aria-label={`${name} warm-up ${i + 1}: ${formatWeight(w.weightG, unit)} × ${w.reps}`}
                         aria-pressed={done[i] ?? false}
                       >
                         {w.reps}
                       </button>
-                      <span className="set-caption">{kg(w.weightG)}</span>
+                      <span className="set-caption">{weightNumber(w.weightG, unit)}</span>
                     </div>
                   ))}
                 </div>
@@ -513,14 +528,14 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
           const name = ex?.name ?? ds.slot.exerciseId
           const open = openSlot === ds.slot.id
           const timed = ds.slot.structure.kind === 'timed'
-          const plates = ex?.equipment === 'barbell' ? platesPerSide(ds.workingWeightG) : null
-          const step = stepFor(ds.slot)
+          const plates = ex?.equipment === 'barbell' ? platesPerSide(ds.workingWeightG, unit) : null
+          const step = stepFor(ds.slot, unit)
           return (
             <section className="exercise" key={ds.slot.id}>
               <button className="exercise-head" onClick={() => setOpenSlot(open ? null : ds.slot.id)} aria-expanded={open}>
                 <span className="exercise-name">{name}</span>
                 <span className="exercise-sum">
-                  {planSummary(ds)}
+                  {planSummary(ds, unit)}
                   <Chevron open={open} />
                 </span>
               </button>
@@ -549,10 +564,16 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
                           {value ?? <span className="target">{targetLabel}</span>}
                         </button>
                       )}
-                      {!timed && <span className="set-caption">{set.weightG === 0 ? 'BW' : kg(set.weightG)}</span>}
+                      {!timed && <span className="set-caption">{set.weightG === 0 ? 'BW' : weightNumber(set.weightG, unit)}</span>}
                     </div>
                   )
                 })}
+                {ds.planned.length < 20 && (
+                  <div className="set-wrap">
+                    <button className="set add-set" onClick={() => addSet(slotIndex)} aria-label={`Add a set of ${name}`}>+</button>
+                    <span className="set-caption">extra</span>
+                  </div>
+                )}
               </div>
 
               {open && (
@@ -560,11 +581,11 @@ function SessionView({ program, session, setSession, prefs, saving, error, onBac
                   {!timed && (
                     <div className="weight-row">
                       <button className="ghost" onClick={() => changeWeight(slotIndex, -step)} aria-label={`Lower ${name} weight`}>−</button>
-                      <span className="weight">{formatKg(ds.workingWeightG)}</span>
+                      <span className="weight">{formatWeight(ds.workingWeightG, unit)}</span>
                       <button className="ghost" onClick={() => changeWeight(slotIndex, step)} aria-label={`Raise ${name} weight`}>+</button>
                     </div>
                   )}
-                  {plates && plates.length > 0 && <p className="muted">Plates per side: {plates.map(kg).join(' + ')} kg</p>}
+                  {plates && plates.length > 0 && <p className="muted">Plates per side: {plates.join(' + ')} {unit}</p>}
                   <p className="muted">
                     {describeStructure(ds.slot.structure)} · rest {formatClock(restFor(ds.slot.restS, prefs.fixedRestS))}
                   </p>

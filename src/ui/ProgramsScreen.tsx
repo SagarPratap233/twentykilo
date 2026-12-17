@@ -6,6 +6,7 @@ import { deleteProgram, loadPrograms, loadSettings, saveProgram, setActiveProgra
 import { loadHistory } from '../data/workouts'
 import { ProgramEditor } from './ProgramEditor'
 import { Chevron, Icon } from './kit'
+import { useUnit } from './appContext'
 import { errorMessage } from './errorMessage'
 
 function tags(p: Program): string[] {
@@ -16,9 +17,9 @@ function tags(p: Program): string[] {
   return [GOAL_LABELS[p.goal], `${p.workouts.length} workouts`, days]
 }
 
-type Props = { userId: string }
+type Props = { userId: string; onFocusChange: (focused: boolean) => void }
 
-export function ProgramsScreen({ userId }: Props) {
+export function ProgramsScreen({ userId, onFocusChange }: Props) {
   const [reloadKey, setReloadKey] = useState(0)
   const [programs, setPrograms] = useState<Program[] | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -26,6 +27,7 @@ export function ProgramsScreen({ userId }: Props) {
   const [editing, setEditing] = useState<Program | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const unit = useUnit()
 
   useEffect(() => {
     let cancelled = false
@@ -47,7 +49,11 @@ export function ProgramsScreen({ userId }: Props) {
   // Opening or closing the editor starts at the top, not wherever the list was scrolled
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-  }, [editing])
+    onFocusChange(editing !== null) // the editor is full screen: no tab bar over the form
+  }, [editing, onFocusChange])
+
+  // Leaving the Programs tab must always bring the tab bar back
+  useEffect(() => () => onFocusChange(false), [onFocusChange])
 
   async function run(action: () => Promise<void>) {
     setBusy(true)
@@ -122,7 +128,7 @@ export function ProgramsScreen({ userId }: Props) {
       <h2 className="section-title">{programs.length === 0 ? 'Start from a template' : 'Templates'}</h2>
       {programs.length === 0 && <p className="muted">Pick one to copy. You can change every exercise, set and weight.</p>}
       {TEMPLATES.map((t) => (
-        <button className="card template-card" key={t.id} onClick={() => setEditing(createFromTemplate(t, newId, lastWeights))}>
+        <button className="card template-card" key={t.id} onClick={() => setEditing(createFromTemplate(t, newId, lastWeights, unit))}>
           <span className="template-text">
             <span className="template-name">{t.name}</span>
             <span className="muted">{t.description}</span>

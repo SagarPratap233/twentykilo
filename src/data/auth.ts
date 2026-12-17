@@ -17,3 +17,14 @@ export async function signOut(): Promise<void> {
 
   if (error) throw error
 }
+
+// Emails a reset link that opens the app in "set a new password" mode
+export async function requestPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+  if (error) throw error
+}
+
+export async function updatePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) throw error
+}

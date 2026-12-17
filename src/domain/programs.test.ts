@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { findExercise } from './catalog'
-import { pickWorkout, suggestSlot, validateProgram, weeklySetsPerMuscle } from './programs'
+import { pickWorkout, programForUnit, suggestSlot, validateProgram, weeklySetsPerMuscle } from './programs'
+import { formatWeight } from './units'
 import { blankProgram, createFromTemplate, TEMPLATES, type Template } from './templates'
 
 let counter = 0
@@ -61,5 +62,22 @@ describe('suggestSlot', () => {
     const curl = findExercise('barbell_curl')
     if (!curl) throw new Error('missing curl')
     expect(suggestSlot(curl, 'muscle').structure).toEqual({ kind: 'repRange', sets: 3, minReps: 10, maxReps: 15 })
+  })
+})
+
+describe('programs in the user unit', () => {
+  it('a kg template opened in lb uses 45 lb starts and 5 lb steps', () => {
+    let n = 0
+    const p = createFromTemplate(TEMPLATES[0]!, () => `id-${++n}`, {}, 'lb')
+    const squat = p.workouts[0]!.slots[0]!
+    expect(formatWeight(squat.startWeightG, 'lb')).toBe('45 lb')
+    expect(formatWeight(squat.progression.incrementG, 'lb')).toBe('5 lb')
+  })
+  it('kg templates are unchanged in kg', () => {
+    for (const t of TEMPLATES) {
+      let n = 0
+      const p = createFromTemplate(t, () => `id-${++n}`, {}, 'kg')
+      expect(programForUnit(p, 'kg')).toEqual(p)
+    }
   })
 })

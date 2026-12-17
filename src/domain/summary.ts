@@ -1,14 +1,13 @@
-import { kg } from './plates'
+import { weightShort, type WeightUnit } from './units'
 import type { Program } from './programs'
 
 // One set as shown in a compact summary: reps (or seconds) at a weight; null reps = not done.
 // label overrides the reps text (e.g. "8–12" for a rep range); group keeps a top set apart from its back-offs.
 export type SummarySet = { weightG: number; reps: number | null; timed: boolean; label?: string; group?: string }
 
-const weightLabel = (g: number) => (g === 0 ? 'BW' : `${kg(g)}kg`)
 
 // "5×5 72.5kg" · "1×5 75kg, 3×8 65kg" · "5/5/4/– 55kg" · "3×60s" · "Skipped"
-export function summarizeSets(sets: SummarySet[]): string {
+export function summarizeSets(sets: SummarySet[], unit: WeightUnit = 'kg'): string {
   if (sets.length === 0) return ''
   if (sets.every((s) => s.reps === null)) return 'Skipped'
   if (sets.every((s) => s.timed)) {
@@ -25,7 +24,7 @@ export function summarizeSets(sets: SummarySet[]): string {
   return runs
     .map((r) => {
       const same = r.reps.every((x) => x === r.reps[0])
-      return `${same ? `${r.reps.length}×${r.reps[0]}` : r.reps.join('/')} ${weightLabel(r.weightG)}`
+      return `${same ? `${r.reps.length}×${r.reps[0]}` : r.reps.join('/')} ${weightShort(r.weightG, unit)}`
     })
     .join(', ')
 }

@@ -86,12 +86,13 @@ export async function saveSession(s: SessionToSave): Promise<void> {
   if (error) throw error
 }
 
-export async function loadHistory(limit: number): Promise<HistoryWorkout[]> {
+// Newest first. offset pages backwards through older workouts.
+export async function loadHistory(limit: number, offset = 0): Promise<HistoryWorkout[]> {
   const { data, error } = await supabase
     .from('workouts')
     .select('id, workout_name, workout_type, performed_at, notes, duration_s, workout_sets(slot_id, exercise_key, position, kind, weight_g, target, done)')
     .order('performed_at', { ascending: false })
-    .limit(limit)
+    .range(offset, offset + limit - 1)
   if (error) throw error
   return ((data ?? []) as WorkoutDb[]).map((w) => ({
     id: w.id,

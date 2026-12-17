@@ -5,6 +5,8 @@ import { clearDraft } from '../data/draft'
 import { EXTRA_CHOICES_S, readPrefs, REST_CHOICES_S, writePrefs, type Prefs } from '../data/prefs'
 import { formatClock } from '../domain/restTimer'
 import { SelectRow, ToggleRow } from './kit'
+import { useApp } from './appContext'
+import { isInstalled, isIos, useInstallPrompt } from './useInstallPrompt'
 import { errorMessage } from './errorMessage'
 
 type Props = { email: string; userId: string }
@@ -13,6 +15,18 @@ export function SettingsScreen({ email, userId }: Props) {
   const [prefs, setPrefs] = useState<Prefs>(readPrefs)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const { canInstall, install } = useInstallPrompt()
+  const app = useApp()
+
+  async function changeUnits(next: Parameters<typeof app.setUnits>[0]) {
+    setMessage(null)
+    try {
+      await app.setUnits(next)
+    } catch (err) {
+      setMessage(errorMessage(err))
+    }
+  }
+  const [installed] = useState(isInstalled)
 
   function change(update: Partial<Prefs>) {
     const next = { ...prefs, ...update }
@@ -61,6 +75,28 @@ export function SettingsScreen({ email, userId }: Props) {
         </li>
       </ul>
 
+      <h2 className="section-title">Units</h2>
+      <ul className="list card-list">
+        <li>
+          <SelectRow
+            label="Weight"
+            hint="Your history stays as logged; new weights round to plates in this unit"
+            value={app.weightUnit}
+            options={[{ value: 'kg', label: 'Kilograms (kg)' }, { value: 'lb', label: 'Pounds (lb)' }]}
+            onChange={(weightUnit) => void changeUnits({ weightUnit })}
+          />
+        </li>
+        <li>
+          <SelectRow
+            label="Height"
+            value={app.heightUnit}
+            options={[{ value: 'cm', label: 'Centimetres' }, { value: 'ftin', label: 'Feet and inches' }]}
+            onChange={(heightUnit) => void changeUnits({ heightUnit })}
+          />
+        </li>
+      </ul>
+      <p className="muted small-note">Saved to your account, so every device uses the same units.</p>
+
       <h2 className="section-title">Rest timer</h2>
       <ul className="list card-list">
         <li><ToggleRow label="Rest timer" hint="Counts down after each set" checked={prefs.restTimer} onChange={(restTimer) => change({ restTimer })} /></li>
@@ -94,6 +130,29 @@ export function SettingsScreen({ email, userId }: Props) {
         <li><ToggleRow label="Keep screen on" hint="Stops your phone locking mid-workout" checked={prefs.keepAwake} onChange={(keepAwake) => change({ keepAwake })} /></li>
       </ul>
       <p className="muted small-note">These settings are saved on this phone.</p>
+
+      {!installed && (canInstall || isIos()) && (
+        <>
+          <h2 className="section-title">Install</h2>
+          <ul className="list card-list">
+            <li className="list-row">
+              {canInstall ? (
+                <button className="row-button" onClick={() => void install()}>
+                  <span className="grow">
+                    <span className="row-title">Install TwentyKilo</span>
+                    <span className="row-hint">Adds it to your home screen; opens full screen like an app</span>
+                  </span>
+                </button>
+              ) : (
+                <span className="grow">
+                  <span className="row-title">Add to your home screen</span>
+                  <span className="row-hint">In Safari, tap the Share button, then “Add to Home Screen”. The rest timer and keep-screen-on work best from there.</span>
+                </span>
+              )}
+            </li>
+          </ul>
+        </>
+      )}
 
       <h2 className="section-title">Your data</h2>
       <ul className="list card-list">

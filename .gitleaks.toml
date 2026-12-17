@@ -1,0 +1,23 @@
+# Secrets scan for CI (gitleaks). Uses the default rules, plus the ones below.
+[extend]
+useDefault = true
+
+# Supabase secret and service-role keys must never be committed
+[[rules]]
+id = "supabase-secret-key"
+description = "Supabase secret key"
+regex = '''sb_secret_[A-Za-z0-9_-]{20,}'''
+keywords = ["sb_secret_"]
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API key"
+regex = '''sk-ant-[A-Za-z0-9_-]{20,}'''
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "postgres-url-with-password"
+description = "Postgres connection string with a real password"
+regex = '''postgres(?:ql)?://[^:\s]+:([^@\s<>]{8,})@'''
+secretGroup = 1
+keywords = ["postgres://", "postgresql://"]

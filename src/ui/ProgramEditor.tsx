@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { defaultStartWeightG, findExercise, MUSCLE_LABELS, MUSCLES, searchExercises, type Muscle } from '../domain/catalog'
 import {
-  GOAL_LABELS, newSlot, suggestSlot, validateProgram, weeklySetsPerMuscle, WEEKDAYS,
+  GOAL_LABELS, newSlot, programForUnit, slotForUnit, suggestSlot, validateProgram, weeklySetsPerMuscle, WEEKDAYS,
   type Goal, type Program, type ProgramWorkout, type Slot,
 } from '../domain/programs'
 import {
   defaultMethod, defaultStructure, describeStructure, METHOD_LABELS, STRUCTURE_LABELS,
   type ProgressionMethod, type SetStructure, type StructureKind,
 } from '../domain/sets'
-import { kg } from '../domain/plates'
+import { formatWeight } from '../domain/units'
+import { NumberField, WeightField } from './fields'
+import { useUnit } from './appContext'
+import { Icon, ToggleRow } from './kit'
 import { errorMessage } from './errorMessage'
 
 const MIN_WEEKLY_SETS = 10
@@ -21,7 +24,10 @@ type Props = {
 }
 
 export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props) {
-  const [program, setProgram] = useState<Program>(initial)
+  const unit = useUnit()
+  // Shown and saved in loadable weights for the user's unit (a kg program in lb shows 45 lb, not 44)
+  const [baseline] = useState(() => programForUnit(initial, unit))
+  const [program, setProgram] = useState<Program>(baseline)
   const [openSlot, setOpenSlot] = useState<string | null>(null)
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -33,7 +39,7 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
   const updateSlot = (workoutId: string, slotId: string, change: (s: Slot) => Slot) =>
     updateWorkout(workoutId, (w) => ({ ...w, slots: w.slots.map((s) => (s.id === slotId ? change(s) : s)) }))
 
-  const dirty = JSON.stringify(program) !== JSON.stringify(initial)
+  const dirty = JSON.stringify(program) !== JSON.stringify(baseline)
 
   function cancel() {
     if (dirty && !window.confirm('Discard your changes to this program?')) return
@@ -56,7 +62,7 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
   function addExercise(workoutId: string, exerciseId: string) {
     const ex = findExercise(exerciseId)
     if (!ex) return
-    const slot = newSlot(ex, program.goal, crypto.randomUUID(), lastWeightsG[ex.id] ?? defaultStartWeightG(ex))
+    const slot = slotForUnit(newSlot(ex, program.goal, crypto.randomUUID(), lastWeightsG[ex.id] ?? defaultStartWeightG(ex, unit)), unit)
     updateWorkout(workoutId, (w) => ({ ...w, slots: [...w.slots, slot] }))
     setPickerFor(null)
     setOpenSlot(slot.id)
@@ -75,7 +81,7 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
   }
 
   async function save() {
-    const problems = validateProgram(program)
+    const problems = validateProgram(program, unit)
     setErrors(problems)
     if (problems.length > 0) return
     setSaving(true)
@@ -92,8 +98,15 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
 
   return (
     <>
-      <button className="link back" onClick={cancel}>← Back</button>
-      <h1>{program.name.trim() || 'Edit program'}</h1>
+      <header className="sticky-head">
+        <button className="icon-btn" onClick={cancel} aria-label="Back without saving">
+          <Icon name="back" />
+        </button>
+        <h1 className="title-md grow truncate-line">{program.name.trim() || 'Edit program'}</h1>
+        <button className="primary small pill-btn" disabled={saving} onClick={() => void save()}>
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </header>
       <label className="field">
         Program name
         <input value={program.name} maxLength={60} onChange={(e) => update({ name: e.target.value })} />
@@ -160,7 +173,7 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
                     <strong>{ex?.name ?? s.exerciseId}</strong>
                     <span className="muted">
                       {describeStructure(s.structure)}
-                      {s.structure.kind !== 'timed' && ` · start ${kg(s.startWeightG)} kg`}
+                      {s.structure.kind !== 'timed' && ` · start ${formatWeight(s.startWeightG, unit)}`}
                     </span>
                   </button>
                   <button className="ghost small" onClick={() => moveSlot(w.id, i, -1)} aria-label="Move up">↑</button>
@@ -219,11 +232,12 @@ export function ProgramEditor({ initial, lastWeightsG, onSave, onCancel }: Props
 type SlotEditorProps = { slot: Slot; goal: Goal; onChange: (change: (s: Slot) => Slot) => void }
 
 function SlotEditor({ slot, goal, onChange }: SlotEditorProps) {
+  const unit = useUnit()
   const ex = findExercise(slot.exerciseId)
   return (
     <div className="slot-editor">
       {ex && (
-        <button className="link" onClick={() => onChange((x) => ({ ...x, ...suggestSlot(ex, goal) }))}>
+        <button className="link" onClick={() => onChange((x) => slotForUnit({ ...x, ...suggestSlot(ex, goal) }, unit))}>
           Use suggested sets for this goal
         </button>
       )}
@@ -257,21 +271,16 @@ function SlotEditor({ slot, goal, onChange }: SlotEditorProps) {
         </select>
       </label>
       <div className="grid2">
-        <KgField label="Add each time (kg)" grams={slot.progression.incrementG} onChange={(incrementG) => onChange((x) => ({ ...x, progression: { ...x.progression, incrementG } }))} />
-        <KgField label="Starting weight (kg)" grams={slot.startWeightG} onChange={(startWeightG) => onChange((x) => ({ ...x, startWeightG }))} />
+        <WeightField label={`Add each time (${unit})`} grams={slot.progression.incrementG} unit={unit} maxG={20_000} onChange={(incrementG) => onChange((x) => ({ ...x, progression: { ...x.progression, incrementG } }))} />
+        <WeightField label={`Starting weight (${unit})`} grams={slot.startWeightG} unit={unit} onChange={(startWeightG) => onChange((x) => ({ ...x, startWeightG }))} />
       </div>
       <NumberField label="Rest between sets (seconds)" value={slot.restS} min={0} max={600} step={15} onChange={(restS) => onChange((x) => ({ ...x, restS }))} />
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={slot.warmup}
-          onChange={(e) => {
-            const warmup = e.target.checked
-            onChange((x) => ({ ...x, warmup }))
-          }}
-        />
-        Show warm-up sets
-      </label>
+      <ToggleRow
+        label="Show warm-up sets"
+        hint="Barbell lifts only: lighter sets before the first work set"
+        checked={slot.warmup}
+        onChange={(warmup) => onChange((x) => ({ ...x, warmup }))}
+      />
       <p className="muted">The starting weight is used until you log this exercise in this program; after that, progression takes over.</p>
     </div>
   )
@@ -324,71 +333,6 @@ function StructureFields({ structure: s, onChange }: { structure: SetStructure; 
   }
 }
 
-type NumberFieldProps = { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void }
-
-// Keeps what the user is typing (including an empty box or "2.") and only reports valid numbers.
-// Without this, clearing a field snaps the old value straight back in.
-function useNumberText(value: number, toText: (v: number) => string, fromText: (t: string) => number) {
-  const [text, setText] = useState(() => toText(value))
-  const [lastValue, setLastValue] = useState(value)
-  if (value !== lastValue) {
-    setLastValue(value)
-    // Changed from outside (e.g. "Use suggested sets"): show it. Our own typing ("2." → 2) is left alone.
-    if (fromText(text) !== value) setText(toText(value))
-  }
-  return [text, setText] as const
-}
-
-function NumberField({ label, value, min, max, step = 1, onChange }: NumberFieldProps) {
-  const [text, setText] = useNumberText(value, String, Number)
-  const parsed = Number(text)
-  const invalid = text.trim() === '' || !Number.isInteger(parsed) || parsed < min || parsed > max
-  return (
-    <label className="field">
-      {label}
-      <input
-        type="number"
-        inputMode="numeric"
-        value={text}
-        min={min}
-        max={max}
-        step={step}
-        aria-invalid={invalid}
-        onChange={(e) => {
-          setText(e.target.value)
-          const v = Number(e.target.value)
-          if (e.target.value.trim() !== '' && Number.isInteger(v)) onChange(v)
-        }}
-        onBlur={() => {
-          if (invalid) setText(String(value)) // leaving a blank/bad box puts the real value back
-        }}
-      />
-      {invalid && <span className="error">Enter {min}–{max}</span>}
-    </label>
-  )
-}
-
-function KgField({ label, grams, onChange }: { label: string; grams: number; onChange: (grams: number) => void }) {
-  const [text, setText] = useNumberText(grams, (g) => kg(g), (t) => Math.round(Number(t.replace(',', '.')) * 1000))
-  return (
-    <label className="field">
-      {label}
-      <input
-        type="text"
-        inputMode="decimal"
-        value={text}
-        onChange={(e) => {
-          const raw = e.target.value.replace(',', '.') // some keyboards type a decimal comma
-          setText(raw)
-          const value = Number(raw)
-          if (raw.trim() !== '' && Number.isFinite(value) && value >= 0 && value <= 500) onChange(Math.round(value * 1000)) // whole grams
-        }}
-        onBlur={() => setText(kg(grams))}
-      />
-    </label>
-  )
-}
-
 function ExercisePicker({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | 'all'>('all')
@@ -396,7 +340,7 @@ function ExercisePicker({ onPick, onClose }: { onPick: (id: string) => void; onC
   return (
     <div className="picker">
       <div className="row">
-        <input className="grow" placeholder="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <input className="grow" type="search" placeholder="Search exercises" aria-label="Search exercises" value={query} onChange={(e) => setQuery(e.target.value)} />
         <button className="ghost small" onClick={onClose}>Done</button>
       </div>
       <select value={muscle} onChange={(e) => setMuscle(e.target.value as Muscle | 'all')} aria-label="Muscle">

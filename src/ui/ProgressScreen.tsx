@@ -1,13 +1,15 @@
 import { useEffect, useState } from 'react'
 import { findExercise } from '../domain/catalog'
-import { kg } from '../domain/plates'
+import { formatWeight, gramsFromInput, inUnit, weightNumber, type WeightUnit } from '../domain/units'
+import { useUnit } from './appContext'
 import { seriesByExercise, totalSeries, type Point } from '../domain/stats'
 import { loadHistory } from '../data/workouts'
 import { Chevron, Icon } from './kit'
 import { errorMessage } from './errorMessage'
 
-// An estimate shouldn't look more precise than it is: nearest 0.5 kg
-const roughKg = (g: number) => kg(Math.round(g / 500) * 500)
+// An estimate shouldn't look more precise than it is: nearest 0.5 kg / 1 lb
+const rough = (g: number, unit: WeightUnit) =>
+  weightNumber(unit === 'kg' ? Math.round(g / 500) * 500 : gramsFromInput(String(Math.round(inUnit(g, unit))), unit) ?? g, unit)
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 
 export function ProgressScreen() {
@@ -15,6 +17,7 @@ export function ProgressScreen() {
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const unit = useUnit()
 
   useEffect(() => {
     let cancelled = false
@@ -61,7 +64,7 @@ export function ProgressScreen() {
             <li className="list-row">
               <span className="grow">
                 <span className="row-title">Total</span>
-                <span className="row-hint">{kg(total.at(-1)?.totalG ?? 0)} kg</span>
+                <span className="row-hint">{formatWeight(total.at(-1)?.totalG ?? 0, unit)}</span>
               </span>
               <Sparkline values={total.map((t) => t.totalG)} />
             </li>
@@ -83,7 +86,7 @@ export function ProgressScreen() {
                 <button className="row-button" onClick={() => setOpen(isOpen ? null : key)} aria-expanded={isOpen}>
                   <span className="grow">
                     <span className="row-title">{findExercise(key)?.name ?? key}</span>
-                    <span className="row-hint">{kg(latest.bestWeightG)} kg × {latest.bestReps}</span>
+                    <span className="row-hint">{formatWeight(latest.bestWeightG, unit)} × {latest.bestReps}</span>
                   </span>
                   <Sparkline values={points.map((p) => p.bestWeightG)} />
                   <Chevron open={isOpen} />
@@ -91,15 +94,15 @@ export function ProgressScreen() {
                 {isOpen && (
                   <div className="detail">
                     <div className="stats">
-                      <div><span className="stat">{roughKg(latest.estMaxG)}<small>kg</small></span><span className="row-hint">Est. 1-rep max</span></div>
-                      <div><span className="stat">{roughKg(bestEver)}<small>kg</small></span><span className="row-hint">Best estimate</span></div>
+                      <div><span className="stat">{rough(latest.estMaxG, unit)}<small>{unit}</small></span><span className="row-hint">Est. 1-rep max</span></div>
+                      <div><span className="stat">{rough(bestEver, unit)}<small>{unit}</small></span><span className="row-hint">Best estimate</span></div>
                       <div><span className="stat">{points.length}</span><span className="row-hint">Sessions</span></div>
                     </div>
                     <ul className="mini-log">
                       {points.slice(-5).reverse().map((p) => (
                         <li key={p.date}>
                           <span className="muted">{shortDate(p.date)}</span>
-                          <span>{kg(p.bestWeightG)} kg × {p.bestReps}</span>
+                          <span>{formatWeight(p.bestWeightG, unit)} × {p.bestReps}</span>
                         </li>
                       ))}
                     </ul>

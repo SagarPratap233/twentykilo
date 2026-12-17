@@ -18,8 +18,8 @@ export default defineConfig({
         name: 'TwentyKilo',
         short_name: 'TwentyKilo',
         description: 'Strength training log with programs, progression and rest timer',
-        theme_color: '#111111',
-        background_color: '#111111',
+        theme_color: '#08080a',
+        background_color: '#08080a',
         display: 'standalone',
         start_url: '/',
         icons: [

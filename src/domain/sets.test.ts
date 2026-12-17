@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { nextTapValue, percentOf, planSets, progressSlot, type PlannedSet, type SetStructure } from './sets'
+import { addExtraSet, nextTapValue, percentOf, planSets, progressSlot, replanKeepingExtras, type PlannedSet, type SetStructure } from './sets'
 
 const linear = { method: 'linear' as const, incrementG: 2500 }
 const fiveByFive: SetStructure = { kind: 'straight', sets: 5, reps: 5 }
@@ -100,5 +100,32 @@ describe('planSets floor', () => {
     const s: SetStructure = { kind: 'topBackoff', topReps: 5, backoffSets: 3, backoffReps: 8, backoffPercent: 85 }
     expect(planSets(s, 20000, 2500, 20000).map((p) => p.weightG)).toEqual([20000, 20000, 20000, 20000])
     expect(planSets(s, 20000, 2500).map((p) => p.weightG)).toEqual([20000, 17500, 17500, 17500]) // no floor given
+  })
+})
+
+describe('extra sets', () => {
+  const s: SetStructure = { kind: 'straight', sets: 3, reps: 5 }
+  const linear = { method: 'linear' as const, incrementG: 2500 }
+  it('adds a copy of the last set, marked extra', () => {
+    const planned = addExtraSet(planSets(s, 60000, 2500))
+    expect(planned).toHaveLength(4)
+    expect(planned[3]).toMatchObject({ weightG: 60000, target: 5, extra: true })
+  })
+  it('a missed extra set does not stop the weight going up', () => {
+    const planned = addExtraSet(planSets(s, 60000, 2500))
+    expect(progressSlot(s, linear, { workingWeightG: 60000, failStreak: 0 }, planned, [5, 5, 5, 2], 20000).workingWeightG).toBe(62500)
+  })
+  it('keeps extra sets when the weight changes', () => {
+    const planned = replanKeepingExtras(s, addExtraSet(planSets(s, 60000, 2500)), 65000, 2500)
+    expect(planned.map((p) => [p.weightG, p.extra ?? false])).toEqual([[65000, false], [65000, false], [65000, false], [65000, true]])
+  })
+})
+
+describe('progression in lb', () => {
+  it('a 2.5 kg increment becomes 5 lb, so the next weight is loadable', () => {
+    const s: SetStructure = { kind: 'straight', sets: 1, reps: 5 }
+    const start = 61235 // 135 lb
+    const next = progressSlot(s, { method: 'linear', incrementG: 2500 }, { workingWeightG: start, failStreak: 0 }, planSets(s, start, 2268), [5], 20412, { unit: 'lb', equipment: 'barbell' })
+    expect(Math.round((next.workingWeightG / 453.59237) * 2) / 2).toBe(140)
   })
 })

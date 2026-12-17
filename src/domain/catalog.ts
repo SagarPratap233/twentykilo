@@ -2,7 +2,8 @@ export type Muscle =
   | 'chest' | 'back' | 'shoulders' | 'quads' | 'hamstrings'
   | 'glutes' | 'biceps' | 'triceps' | 'calves' | 'core'
 
-export type Equipment = 'barbell' | 'dumbbell' | 'cable' | 'machine' | 'bodyweight'
+import { floorG, roundToLoadable, type Equipment, type WeightUnit } from './units'
+export type { Equipment }
 
 export type Exercise = {
   id: string
@@ -76,8 +77,12 @@ export function searchExercises(query: string, muscle: Muscle | 'all'): Exercise
   )
 }
 
-// Sensible first weight when there is no history
-export function defaultStartWeightG(e: Exercise): number {
+// Sensible first weight when there is no history, loadable in the user's unit
+export function defaultStartWeightG(e: Exercise, unit: WeightUnit = 'kg'): number {
+  return Math.max(floorG(unit, e.equipment), roundToLoadable(defaultStartKgG(e), unit, e.equipment))
+}
+
+function defaultStartKgG(e: Exercise): number {
   switch (e.equipment) {
     case 'barbell':
       return e.id === 'deadlift' || e.id === 'sumo_deadlift' ? 40_000 : 20_000
@@ -92,7 +97,7 @@ export function defaultStartWeightG(e: Exercise): number {
   }
 }
 
-// A barbell can't go below the empty bar; everything else can go to zero
-export function floorFor(e: Exercise): number {
-  return e.equipment === 'barbell' ? 20_000 : 0
+// A barbell can't go below the empty bar (20 kg / 45 lb); everything else can go to zero
+export function floorFor(e: Exercise, unit: WeightUnit = 'kg'): number {
+  return floorG(unit, e.equipment)
 }

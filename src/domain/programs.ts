@@ -1,5 +1,6 @@
 import { findExercise, MUSCLES, type Exercise, type Muscle } from './catalog'
 import type { Progression, SetStructure } from './sets'
+import { floorG, formatWeight, incrementForUnit, roundToLoadable, type WeightUnit } from './units'
 
 export type Goal = 'strength' | 'muscle' | 'both'
 
@@ -60,7 +61,7 @@ export function structureProblem(s: SetStructure): string | null {
 }
 
 // Every problem in plain words; an empty list means the program can be saved
-export function validateProgram(p: Program): string[] {
+export function validateProgram(p: Program, unit: WeightUnit = 'kg'): string[] {
   const errors: string[] = []
   const name = p.name.trim()
   if (name.length === 0 || name.length > 60) errors.push('Program name must be 1–60 characters.')
@@ -80,9 +81,9 @@ export function validateProgram(p: Program): string[] {
       if (!findExercise(s.exerciseId)) errors.push(`${label}: unknown exercise "${s.exerciseId}".`)
       const problem = structureProblem(s.structure)
       if (problem) errors.push(`${label} › ${exName}: ${problem}`)
-      if (!isInt(s.progression.incrementG, 0, 20000)) errors.push(`${label} › ${exName}: increment must be 0–20 kg.`)
+      if (!isInt(s.progression.incrementG, 0, 20000)) errors.push(`${label} › ${exName}: increment must be 0–${formatWeight(20000, unit)}.`)
       if (!isInt(s.restS, 0, 600)) errors.push(`${label} › ${exName}: rest must be 0–600 seconds.`)
-      if (!isInt(s.startWeightG, 0, 500000)) errors.push(`${label} › ${exName}: starting weight must be 0–500 kg.`)
+      if (!isInt(s.startWeightG, 0, 500000)) errors.push(`${label} › ${exName}: starting weight must be 0–${formatWeight(500000, unit)}.`)
     }
   }
   return errors
@@ -148,4 +149,19 @@ export function newSlot(ex: Exercise, goal: Goal, id: string, startWeightG: numb
     warmup: ex.equipment === 'barbell' && ex.type === 'compound',
     startWeightG,
   }
+}
+
+// Snaps a slot's starting weight and increment to what can be loaded in this unit
+// (a kg program viewed in lb shows 45 lb / 5 lb, not 44 lb / 5.5 lb). Timed slots are left alone.
+export function slotForUnit(slot: Slot, unit: WeightUnit): Slot {
+  const ex = findExercise(slot.exerciseId)
+  if (!ex || slot.structure.kind === 'timed') return slot
+  const startWeightG = Math.max(floorG(unit, ex.equipment), roundToLoadable(slot.startWeightG, unit, ex.equipment))
+  const incrementG = incrementForUnit(slot.progression.incrementG, unit, ex.equipment)
+  if (startWeightG === slot.startWeightG && incrementG === slot.progression.incrementG) return slot
+  return { ...slot, startWeightG, progression: { ...slot.progression, incrementG } }
+}
+
+export function programForUnit(p: Program, unit: WeightUnit): Program {
+  return { ...p, workouts: p.workouts.map((w) => ({ ...w, slots: w.slots.map((s) => slotForUnit(s, unit)) })) }
 }

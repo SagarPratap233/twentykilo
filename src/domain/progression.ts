@@ -1,4 +1,5 @@
 // src/domain/progression.ts
+import { incrementForUnit, inUnit, toGrams, type Equipment, type WeightUnit } from './units'
 
 export type ExerciseState = {
     workingWeightG: number // current working weight, in whole grams
@@ -10,6 +11,8 @@ export type ProgressionRules = {
     targetSets: number
     targetReps: number
     floorG?: number // lightest loadable weight; defaults to the empty bar (dumbbells can go lower)
+    unit?: WeightUnit // when set, a deload lands on a weight loadable in this unit (e.g. 5 lb steps)
+    equipment?: Equipment
 }
 
 // Three failed sessions in a row means the weight is too heavy for now
@@ -49,14 +52,23 @@ export function nextState(
     }
 
     // Deloading always resets the streak, even when the bar floor kicks in
-    return { workingWeightG: deload(state.workingWeightG, incrementG, floorG), failStreak: 0 }
+    return { workingWeightG: deload(state.workingWeightG, incrementG, floorG, rules.unit, rules.equipment ?? 'barbell'), failStreak: 0 }
 }
 
-function deload(weightG: number, incrementG: number, floorG: number): number {
+function deload(weightG: number, incrementG: number, floorG: number, unit: WeightUnit | undefined, equipment: Equipment): number {
     // 90% using integers only (×9 then ÷10), so floating-point error can't skew it
     const ninetyPercent = Math.floor((weightG * 9) / 10)
-    // Round down to a weight you can actually load in increment-sized steps
-    const loadable = Math.floor(ninetyPercent / incrementG) * incrementG
+    let loadable: number
+    if (incrementG <= 0) {
+        loadable = ninetyPercent // no increment (manual-ish slots): just take 90%
+    } else if (unit) {
+        // Round down in the user's unit, in steps they can load (5 lb, 2.5 kg…)
+        const step = inUnit(incrementForUnit(incrementG, unit, equipment), unit)
+        loadable = toGrams(Math.floor(inUnit(ninetyPercent, unit) / step + 1e-9) * step, unit)
+    } else {
+        // Round down to a weight you can actually load in increment-sized steps
+        loadable = Math.floor(ninetyPercent / incrementG) * incrementG
+    }
     // Never below the floor (the empty bar unless told otherwise)
     return Math.max(floorG, loadable)
 }

@@ -3,9 +3,12 @@ import { findExercise } from '../domain/catalog'
 import { formatDuration, summarizeSets } from '../domain/summary'
 import { deleteWorkout, loadHistory, type HistoryWorkout, type SetRow } from '../data/workouts'
 import { Segmented } from './kit'
+import { useUnit } from './appContext'
 import { errorMessage } from './errorMessage'
 
 type View = 'list' | 'calendar' | 'notes'
+
+const PAGE = 50 // workouts per page
 
 function groupByExercise(sets: SetRow[]): { key: string; sets: SetRow[] }[] {
   const groups: { key: string; sets: SetRow[] }[] = []
@@ -22,17 +25,21 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
 export function HistoryScreen() {
   const [view, setView] = useState<View>('list')
-  const [reloadKey, setReloadKey] = useState(0)
   const [items, setItems] = useState<HistoryWorkout[] | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
+  const unit = useUnit()
 
   useEffect(() => {
     let cancelled = false
-    loadHistory(200)
+    loadHistory(PAGE)
       .then((data) => {
-        if (!cancelled) setItems(data)
+        if (cancelled) return
+        setItems(data)
+        setHasMore(data.length === PAGE)
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(errorMessage(err))
@@ -40,7 +47,21 @@ export function HistoryScreen() {
     return () => {
       cancelled = true
     }
-  }, [reloadKey])
+  }, [])
+
+  async function loadMore() {
+    if (!items) return
+    setLoadingMore(true)
+    try {
+      const older = await loadHistory(PAGE, items.length)
+      setItems([...items, ...older.filter((w) => !items.some((x) => x.id === w.id))])
+      setHasMore(older.length === PAGE)
+    } catch (err) {
+      setDeleteError(errorMessage(err))
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   async function remove(w: HistoryWorkout) {
     if (!window.confirm(`Delete ${w.name} from ${shortDate(w.performedAt)}? This can't be undone, and weights already increased won't be lowered.`)) return
@@ -48,7 +69,7 @@ export function HistoryScreen() {
     setDeleteError(null)
     try {
       await deleteWorkout(w.id)
-      setReloadKey((k) => k + 1)
+      setItems((prev) => prev?.filter((x) => x.id !== w.id) ?? prev)
     } catch (err) {
       // Keep the list on screen; only this delete failed
       setDeleteError(`Couldn't delete ${w.name}: ${errorMessage(err)}`)
@@ -96,7 +117,7 @@ export function HistoryScreen() {
                 <li className="list-row" key={`${g.key}-${i}`}>
                   <span className="row-title grow">{findExercise(g.key)?.name ?? g.key}</span>
                   <span className="row-value">
-                    {summarizeSets(g.sets.map((s) => ({ weightG: s.weightG, reps: s.done, timed: s.kind === 'timed', group: s.kind })))}
+                    {summarizeSets(g.sets.map((s) => ({ weightG: s.weightG, reps: s.done, timed: s.kind === 'timed', group: s.kind })), unit)}
                   </span>
                 </li>
               ))}
@@ -112,6 +133,11 @@ export function HistoryScreen() {
         ))}
       {view === 'calendar' && <Calendar workouts={items} />}
       {view === 'notes' && <Notes workouts={items} />}
+      {hasMore && (
+        <button className="ghost" disabled={loadingMore} onClick={() => void loadMore()}>
+          {loadingMore ? 'Loading…' : 'Load older workouts'}
+        </button>
+      )}
     </>
   )
 }

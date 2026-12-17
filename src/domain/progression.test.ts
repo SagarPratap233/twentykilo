@@ -1,5 +1,6 @@
 
 import { describe, it, expect } from 'vitest'
+import { formatWeight, gramsFromInput, floorG } from './units'
 import { nextState } from './progression'
 
 const fiveByFive = {
@@ -119,4 +120,27 @@ describe('nextState', () => {
             nextState({ workingWeightG: 60000, failStreak: 0 }, [], noSets),
         ).toThrow('targetSets')
     })
+})
+
+describe('lb users', () => {
+  it('a deload lands on a weight loadable in lb', () => {
+    const start = gramsFromInput('135', 'lb')!
+    const next = nextState({ workingWeightG: start, failStreak: 2 }, [5, 5, 3], {
+      incrementG: gramsFromInput('5', 'lb')!, targetSets: 3, targetReps: 5, floorG: floorG('lb', 'barbell'), unit: 'lb', equipment: 'barbell',
+    })
+    expect(formatWeight(next.workingWeightG, 'lb')).toBe('120 lb') // 90% of 135 = 121.5 → 120
+  })
+  it('never deloads below a 45 lb bar', () => {
+    const next = nextState({ workingWeightG: gramsFromInput('50', 'lb')!, failStreak: 2 }, [1], {
+      incrementG: gramsFromInput('5', 'lb')!, targetSets: 1, targetReps: 5, floorG: floorG('lb', 'barbell'), unit: 'lb', equipment: 'barbell',
+    })
+    expect(formatWeight(next.workingWeightG, 'lb')).toBe('45 lb')
+  })
+})
+
+describe('zero increment', () => {
+  it('deloads to 90% instead of breaking', () => {
+    const next = nextState({ workingWeightG: 50000, failStreak: 2 }, [1], { incrementG: 0, targetSets: 1, targetReps: 5, floorG: 0 })
+    expect(next.workingWeightG).toBe(45000)
+  })
 })

@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { signIn, signUp } from '../data/auth'
+import { requestPasswordReset, signIn, signUp } from '../data/auth'
 import { errorMessage } from './errorMessage'
 
 export function AuthScreen() {
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn')
+  const [mode, setMode] = useState<'signIn' | 'signUp' | 'reset'>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -16,7 +16,12 @@ export function AuthScreen() {
     setInfo(null)
     setBusy(true)
     try {
-      if (mode === 'signIn') {
+      if (mode === 'reset') {
+        await requestPasswordReset(email.trim())
+        // Same message whether or not the account exists, so the form can't be used to find accounts
+        setInfo(`If ${email.trim()} has an account, a reset link is on its way. Open it on this phone.`)
+        setMode('signIn')
+      } else if (mode === 'signIn') {
         await signIn(email.trim(), password)
       } else if (await signUp(email.trim(), password)) {
         // Without this the button just stops spinning and nothing seems to happen
@@ -47,7 +52,7 @@ export function AuthScreen() {
           onChange={(e) => setEmail(e.target.value)}
           required
         />
-        <input
+        {mode !== 'reset' && (<input
           type="password"
           aria-label="Password"
           autoComplete={mode === 'signIn' ? 'current-password' : 'new-password'}
@@ -56,11 +61,11 @@ export function AuthScreen() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
-        />
+        />)}
         {info && <p className="notice">{info}</p>}
         {error && <p className="error">{error}</p>}
         <button type="submit" className="primary" disabled={busy}>
-          {busy ? 'Please wait…' : mode === 'signIn' ? 'Sign in' : 'Create account'}
+          {busy ? 'Please wait…' : mode === 'signIn' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : 'Create account'}
         </button>
       </form>
       <button
@@ -74,6 +79,11 @@ export function AuthScreen() {
       >
         {mode === 'signIn' ? 'New here? Create an account' : 'Have an account? Sign in'}
       </button>
+      {mode === 'signIn' && (
+        <button type="button" className="link" onClick={() => { setMode('reset'); setError(null); setInfo(null) }}>
+          Forgot password?
+        </button>
+      )}
     </main>
   )
 }

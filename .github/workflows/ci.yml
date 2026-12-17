@@ -18,3 +18,15 @@ jobs:
       - run: npm run lint
       - run: npm run test:run -- --passWithNoTests
       - run: npm run build
+
+  # Fails the build if a commit contains anything that looks like a key, token or password
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # gitleaks needs the commit range, not just the latest snapshot
+
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

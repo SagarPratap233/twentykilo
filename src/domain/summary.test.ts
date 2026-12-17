@@ -60,3 +60,9 @@ describe('upcomingWorkouts', () => {
     expect(next.map((u) => [u.index, u.date?.getDate()])).toEqual([[2, 18], [0, 21]])
   })
 })
+
+describe('summaries in lb', () => {
+  it('shows pounds', () => {
+    expect(summarizeSets([1, 2, 3].map(() => ({ weightG: 61235, reps: 5, timed: false })), 'lb')).toBe('3×5 135lb')
+  })
+})
