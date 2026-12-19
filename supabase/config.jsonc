@@ -182,12 +182,11 @@
     }
   },
 
-  // Edge Functions. ai-parse is the only thing that talks to Claude; its prompts ship with it.
+  // Edge Functions. ai-parse is the only thing that talks to Claude.
   "functions": {
     "ai-parse": {
       // The function checks the user itself (auth.getUser); the gateway check only understands legacy JWT keys
-      "verify_jwt": false,
-      "static_files": ["./functions/ai-parse/prompts/*.md"]
+      "verify_jwt": false
     }
   },
 

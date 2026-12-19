@@ -1,4 +1,4 @@
-// One entry per AI action. Later steps add an entry here and a prompt file; nothing else changes.
+// One entry per AI action. Later steps add an entry here and in prompts.ts; nothing else changes.
 // Pure: builds message content and validates output, so it is tested from src/ without Deno.
 import type { z } from 'zod'
 import {
@@ -6,10 +6,7 @@ import {
   MealImagePayload, MealItems, MealLabel, MealMatch, MealMatchPayload, MealTextPayload, plausibleMeal,
 } from './schemas.ts'
 
-export const HAIKU = 'claude-haiku-5-5' // text actions: cheap and fast
-export const SONNET = 'claude-sonnet-5-5' // images and PDFs
-
-// Content blocks in the shape the Messages API takes (kept structural so this file needs no SDK import)
+// Content blocks in the shape Claude's Messages API takes; providers.ts converts them for Gemini (kept structural so this file needs no SDK import)
 export type Block =
   | { type: 'text'; text: string }
   | { type: 'image'; source: { type: 'base64'; media_type: 'image/jpeg' | 'image/png' | 'image/webp'; data: string } }
@@ -17,9 +14,9 @@ export type Block =
 
 export type Handler = {
   quota: string // the ai_limits action this counts against
-  model: string
+  tier: 'text' | 'vision' // which model reads it: see MODELS in providers.ts
   maxTokens: number
-  prompt: string // file in prompts/, the system prompt
+  prompt: string // key in prompts.ts, the system prompt
   payload: z.ZodType
   output: z.ZodType
   content: (payload: never) => Block[]
@@ -31,7 +28,7 @@ const json = (label: string, value: unknown): Block => ({ type: 'text', text: `$
 export const HANDLERS: Record<string, Handler> = {
   meal_text: {
     quota: 'meal_text',
-    model: HAIKU,
+    tier: 'text',
     maxTokens: 2000,
     prompt: 'meal_text',
     payload: MealTextPayload,
@@ -41,7 +38,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
   meal_image: {
     quota: 'meal_image',
-    model: SONNET,
+    tier: 'vision',
     maxTokens: 2000,
     prompt: 'meal_image',
     payload: MealImagePayload,
@@ -54,7 +51,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
   meal_label: {
     quota: 'meal_image',
-    model: SONNET,
+    tier: 'vision',
     maxTokens: 1000,
     prompt: 'meal_label',
     payload: MealImagePayload,
@@ -66,7 +63,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
   meal_match: {
     quota: 'meal_match',
-    model: HAIKU,
+    tier: 'text',
     maxTokens: 1000,
     prompt: 'meal_match',
     payload: MealMatchPayload,
@@ -75,7 +72,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
   import_mapping: {
     quota: 'import',
-    model: HAIKU,
+    tier: 'text',
     maxTokens: 4000,
     prompt: 'import_mapping',
     payload: ImportMappingPayload,
@@ -89,7 +86,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
   import_extract: {
     quota: 'import',
-    model: SONNET,
+    tier: 'vision',
     maxTokens: 16000,
     prompt: 'import_extract',
     payload: ImportExtractPayload,

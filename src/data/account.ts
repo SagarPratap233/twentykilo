@@ -51,12 +51,13 @@ export async function saveProfile(userId: string, p: Partial<Profile>): Promise<
 }
 
 export async function loadConsents(): Promise<Consents> {
-  const { data, error } = await supabase.from('consents').select('kind, granted, created_at')
+  const { data, error } = await supabase.from('consents').select('kind, granted, text_version, created_at')
   if (error) throw error
   return latestConsents(
-    ((data ?? []) as { kind: ConsentKind; granted: boolean; created_at: string }[]).map((r) => ({
+    ((data ?? []) as { kind: ConsentKind; granted: boolean; text_version: string; created_at: string }[]).map((r) => ({
       kind: r.kind,
       granted: r.granted,
+      textVersion: r.text_version,
       createdAt: r.created_at,
     })),
   )

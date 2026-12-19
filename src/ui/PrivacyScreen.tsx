@@ -18,9 +18,10 @@ export function PrivacyScreen({ onBack }: { onBack: () => void }) {
           <li>Which consents you gave and when, so we can show what you agreed to.</li>
           <li>How many AI requests you made and their size in tokens, to keep within fair-use limits. Never the text or photos themselves.</li>
         </ul>
-        <h2>What goes to Claude (Anthropic)</h2>
-        <p>Only if you turned on AI reading, and only when you tap an AI button: the meal text you type, the photo you choose, or the file you import. Anthropic reads it and returns what it found; it is not used to train their models. Our server sends it on your behalf, so your email is never included.</p>
-        <p>Cover names and ID numbers on reports before sending: the photo tool has a cover box for that.</p>
+        <h2>What goes to Google (Gemini)</h2>
+        <p>Only if you turned on AI reading, and only when you use an AI feature: the meal text you type, the photo you choose, or the file you import. Our server sends it on your behalf, so your email is never included.</p>
+        <p><strong>We use Google's free service.</strong> Google may use what is sent to improve its products, and people at Google may read it. So don't send anything private: leave out names, faces, ID numbers and medical details. The photo tool has a cover box for hiding things.</p>
+        <p>The app may switch to Anthropic's Claude for this instead. If it does, the same content goes to Anthropic, not Google.</p>
         <h2>Who can see it</h2>
         <p>Only you. Every table is locked to its owner in the database. The app owner can see that your account exists but does not read your logs.</p>
         <h2>Your rights</h2>

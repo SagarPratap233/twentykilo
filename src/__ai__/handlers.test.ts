@@ -1,28 +1,29 @@
 // Tests for the ai-parse Edge Function's pure parts (no network, no Deno)
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { HAIKU, HANDLERS, runValidated, SONNET } from '../../supabase/functions/ai-parse/handlers.ts'
+import { HANDLERS, runValidated } from '../../supabase/functions/ai-parse/handlers.ts'
+import { AI_CONSENT_VERSIONS, geminiRequest, MODELS, pickProvider, readGemini } from '../../supabase/functions/ai-parse/providers.ts'
+import { AI_CONSENT_VERSIONS as APP_AI_CONSENT_VERSIONS, CONSENT_VERSION } from '../domain/profile'
+import { PROMPTS } from '../../supabase/functions/ai-parse/prompts.ts'
 import { ImportMapping, MealItems, MealTextPayload } from '../../supabase/functions/ai-parse/schemas.ts'
 
-const FN = join(process.cwd(), 'supabase', 'functions', 'ai-parse')
 const goodMeal = { items: [{ name: 'roti', quantity: 2, unit: 'roti', preparation: null, confidence: 0.9, estimate: { grams: 80, kcal: 240, protein_g: 7, carbs_g: 40, fat_g: 6 } }] }
 const attempt = (parsed: unknown) => async () => ({ parsed, inputTokens: 100, outputTokens: 20 })
 
 describe('ai-parse handlers', () => {
-  it('every action has a prompt file, a model and a quota that exists', () => {
+  it('every action has a prompt and a quota that exists', () => {
     const sql = readFileSync(join(process.cwd(), 'supabase', 'migrations', '0005_ai_usage.sql'), 'utf8')
     for (const [action, h] of Object.entries(HANDLERS)) {
-      expect(existsSync(join(FN, 'prompts', `${h.prompt}.md`)), action).toBe(true)
-      expect([HAIKU, SONNET]).toContain(h.model)
+      expect(PROMPTS[h.prompt]?.trim(), action).toBeTruthy()
       expect(sql, `limit row for ${h.quota}`).toContain(`('${h.quota}',`)
     }
   })
 
-  it('uses Haiku for text and Sonnet for images and PDFs', () => {
-    expect(HANDLERS.meal_text?.model).toBe(HAIKU)
-    expect(HANDLERS.meal_image?.model).toBe(SONNET)
-    expect(HANDLERS.import_extract?.model).toBe(SONNET)
+  it('uses the text model for text and the vision model for images and PDFs', () => {
+    expect(HANDLERS.meal_text?.tier).toBe('text')
+    expect(HANDLERS.meal_image?.tier).toBe('vision')
+    expect(HANDLERS.import_extract?.tier).toBe('vision')
   })
 
   it('accepts valid output first time', async () => {
@@ -61,6 +62,51 @@ describe('ai-parse handlers', () => {
     expect(Object.keys(MealItems.shape.items.element.shape)).toContain('estimate')
     const impossible = { items: [{ ...goodMeal.items[0], estimate: { grams: 100, kcal: 2000, protein_g: 10, carbs_g: 10, fat_g: 10 } }] }
     expect((await runValidated(HANDLERS.meal_text!, attempt(impossible))).ok).toBe(false)
-    expect(readFileSync(join(FN, 'prompts', 'meal_text.md'), 'utf8')).toMatch(/uses its food database whenever it has the food/)
+    expect(PROMPTS.meal_text).toMatch(/uses its food database whenever it has the food/)
+  })
+})
+
+describe('AI provider', () => {
+  it('is Gemini unless Claude is explicitly enabled', () => {
+    for (const off of [undefined, '', 'false', '1', 'TRUE']) expect(pickProvider(off)).toBe('gemini')
+    expect(pickProvider('true')).toBe('anthropic')
+  })
+
+  it('only accepts AI consent to wording that names Google', () => {
+    expect(AI_CONSENT_VERSIONS).toEqual(APP_AI_CONSENT_VERSIONS)
+    expect(AI_CONSENT_VERSIONS).toContain(CONSENT_VERSION)
+    expect(AI_CONSENT_VERSIONS).not.toContain('v1')
+  })
+
+  it('builds a Gemini request with the photo inline, the prompt, a schema and no storage', () => {
+    const data = 'x'.repeat(200)
+    const req = geminiRequest(HANDLERS.meal_image!, { image: { media_type: 'image/jpeg', data }, note: null })
+    expect(req).toMatchObject({ model: MODELS.gemini.vision, store: false, system_instruction: PROMPTS.meal_image })
+    expect(req.input[0]).toEqual({ type: 'image', data, mime_type: 'image/jpeg' })
+    expect(req.response_format.schema).toMatchObject({ type: 'object', required: ['items'] })
+  })
+
+  it('every action has a schema without number bounds', () => {
+    for (const [action, h] of Object.entries(HANDLERS)) {
+      const schema = JSON.stringify(geminiRequest({ ...h, content: () => [] }, {}).response_format.schema)
+      expect(schema, action).not.toMatch(/"(minimum|maximum|[$]schema)"/)
+    }
+  })
+
+  it('reads the answer and counts thinking tokens', async () => {
+    const response = {
+      status: 'completed',
+      steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: JSON.stringify(goodMeal) }] }],
+      usage: { total_input_tokens: 100, total_output_tokens: 20, total_thought_tokens: 5 },
+    }
+    const r = await runValidated(HANDLERS.meal_text!, async () => readGemini(response))
+    expect(r).toEqual({ ok: true, data: goodMeal, inputTokens: 100, outputTokens: 25 })
+  })
+
+  it('treats an unfinished, empty or non-JSON answer as invalid', () => {
+    const steps = [{ type: 'model_output', content: [{ type: 'text', text: '{"items":[' }] }]
+    expect(readGemini({ status: 'completed', steps }).parsed).toBeNull()
+    expect(readGemini({ status: 'incomplete', steps: [{ type: 'model_output', content: [{ type: 'text', text: '{"items":[]}' }] }] }).parsed).toBeNull()
+    expect(readGemini(null).parsed).toBeNull()
   })
 })

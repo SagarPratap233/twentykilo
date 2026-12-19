@@ -31,7 +31,11 @@ export const GOAL_LABELS: Record<Goal, string> = {
 }
 
 // Bump the version whenever the wording changes; each stored consent records the version it agreed to
-export const CONSENT_VERSION = 'v1'
+export const CONSENT_VERSION = 'v2'
+
+// v1 of the AI consent named only Anthropic. Sending to Google needs a fresh yes, so older AI consents count as off.
+// The ai-parse function enforces the same list.
+export const AI_CONSENT_VERSIONS = ['v2']
 
 export const CONSENT_TEXT: Record<ConsentKind, { title: string; body: string; required: boolean }> = {
   account: {
@@ -45,8 +49,8 @@ export const CONSENT_TEXT: Record<ConsentKind, { title: string; body: string; re
     required: false,
   },
   ai: {
-    title: 'AI reading (Anthropic Claude)',
-    body: "Send meal photos, meals I type and files I choose to import to Anthropic's Claude API so it can read them. Nothing is sent unless I tap an AI button. Without this, I log by hand.",
+    title: 'AI reading (Google Gemini)',
+    body: "Send meal photos, meals I type and files I choose to import to Google's Gemini API (or Anthropic's Claude API, if the app switches to it) so it can read them. We use Google's free service: Google may use what is sent to improve its products, and people at Google may read it. Nothing is sent unless I use an AI feature. Without this, I log by hand.",
     required: false,
   },
 }
@@ -95,13 +99,13 @@ export function inviteProblem(status: string): string | null {
 export type Consents = Record<ConsentKind, boolean>
 
 // Latest decision per kind wins; nothing recorded means no
-export function latestConsents(rows: { kind: ConsentKind; granted: boolean; createdAt: string }[]): Consents {
+export function latestConsents(rows: { kind: ConsentKind; granted: boolean; textVersion: string; createdAt: string }[]): Consents {
   const out: Consents = { account: false, health: false, ai: false }
   const seen = new Set<ConsentKind>()
   for (const r of [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     if (seen.has(r.kind)) continue
     seen.add(r.kind)
-    out[r.kind] = r.granted
+    out[r.kind] = r.granted && (r.kind !== 'ai' || AI_CONSENT_VERSIONS.includes(r.textVersion))
   }
   return out
 }

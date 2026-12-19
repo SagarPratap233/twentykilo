@@ -1,10 +1,12 @@
-// ai-parse: the only code that talks to Claude. Every AI feature in the app calls this with { action, payload }.
-// Order of checks: signed in → AI consent → valid request → quota → Claude (30 s) → validated JSON → usage logged.
+// ai-parse: the only code that talks to an AI service (Gemini, or Claude when enabled). Every AI feature in the app calls this with { action, payload }.
+// Order of checks: signed in → AI consent → valid request → quota → AI (30 s) → validated JSON → usage logged.
 // Logs token counts only: never the user's text, images or files.
 import Anthropic from '@anthropic-ai/sdk'
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod'
 import { createClient } from '@supabase/supabase-js'
 import { HANDLERS, runValidated, type Attempt, type Handler } from './handlers.ts'
+import { PROMPTS } from './prompts.ts'
+import { AI_CONSENT_VERSIONS, GEMINI_REVISION, GEMINI_URL, geminiRequest, MODELS, pickProvider, ProviderError, readGemini } from './providers.ts'
 import { RequestBody } from './schemas.ts'
 
 const TIMEOUT_MS = 30_000
@@ -21,39 +23,55 @@ function reply(status: number, body: Record<string, unknown>): Response {
 }
 const fail = (status: number, code: string, message: string) => reply(status, { error: { code, message } })
 
-const prompts = new Map<string, string>()
-async function systemPrompt(name: string): Promise<string> {
-  let text = prompts.get(name)
-  if (!text) {
-    text = await Deno.readTextFile(new URL(`./prompts/${name}.md`, import.meta.url))
-    prompts.set(name, text)
+// Gemini's free tier unless ANTHROPIC_ENABLED is "true". Keys are Supabase secrets; never in the app.
+const provider = pickProvider(Deno.env.get('ANTHROPIC_ENABLED'))
+
+async function askGemini(handler: Handler, payload: unknown, signal: AbortSignal): Promise<Attempt> {
+  const key = Deno.env.get('GEMINI_API_KEY')
+  if (!key) throw new ProviderError(401, 'GEMINI_API_KEY is not set')
+  const response = await fetch(GEMINI_URL, {
+    method: 'POST',
+    headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json', 'Api-Revision': GEMINI_REVISION },
+    body: JSON.stringify(geminiRequest(handler, payload)),
+    signal,
+  })
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null
+    throw new ProviderError(response.status, body?.error?.message ?? '')
   }
-  return text
+  return readGemini(await response.json())
 }
 
-const anthropic = new Anthropic({
-  apiKey: Deno.env.get('ANTHROPIC_API_KEY'), // a Supabase secret; never in the app
-  timeout: TIMEOUT_MS,
-  maxRetries: 0, // we retry once ourselves, on invalid output; the deadline below covers both tries
-})
-
+let anthropic: Anthropic | undefined
 async function askClaude(handler: Handler, payload: unknown, signal: AbortSignal): Promise<Attempt> {
-  const response = await anthropic.messages.parse(
-    {
-      model: handler.model,
-      max_tokens: handler.maxTokens,
-      system: await systemPrompt(handler.prompt),
-      messages: [{ role: 'user', content: handler.content(payload as never) }],
-      output_config: { format: zodOutputFormat(handler.output), effort: 'low' },
-    },
-    { signal },
-  )
-  return {
-    parsed: response.stop_reason === 'end_turn' ? response.parsed_output : null,
-    inputTokens: response.usage.input_tokens,
-    outputTokens: response.usage.output_tokens,
+  anthropic ??= new Anthropic({
+    apiKey: Deno.env.get('ANTHROPIC_API_KEY'),
+    timeout: TIMEOUT_MS,
+    maxRetries: 0, // we retry once ourselves, on invalid output; the deadline below covers both tries
+  })
+  try {
+    const response = await anthropic.messages.parse(
+      {
+        model: MODELS.anthropic[handler.tier],
+        max_tokens: handler.maxTokens,
+        system: PROMPTS[handler.prompt],
+        messages: [{ role: 'user', content: handler.content(payload as never) }],
+        output_config: { format: zodOutputFormat(handler.output), effort: 'low' },
+      },
+      { signal },
+    )
+    return {
+      parsed: response.stop_reason === 'end_turn' ? response.parsed_output : null,
+      inputTokens: response.usage.input_tokens,
+      outputTokens: response.usage.output_tokens,
+    }
+  } catch (err) {
+    if (err instanceof Anthropic.APIError && err.status) throw new ProviderError(err.status, err.message)
+    throw err
   }
 }
+
+const ask = provider === 'anthropic' ? askClaude : askGemini
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS })
@@ -74,10 +92,19 @@ Deno.serve(async (req) => {
     return fail(401, 'auth', 'Your session has expired. Sign out and sign back in.')
   }
 
-  // 2. Consent (c): sending content to Claude
-  const { data: consent, error: consentError } = await supabase.rpc('has_consent', { p_kind: 'ai' })
+  // 2. Consent (c): the latest AI decision must be a yes, to wording that names the service we send to
+  const { data: consent, error: consentError } = await supabase
+    .from('consents')
+    .select('granted, text_version')
+    .eq('kind', 'ai')
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle()
   if (consentError) return fail(500, 'server', 'Something went wrong. Please try again.')
-  if (consent !== true) return fail(403, 'TK_AI_CONSENT', 'AI reading is turned off in Settings → Privacy.')
+  if (consent?.granted !== true || !AI_CONSENT_VERSIONS.includes(consent.text_version)) {
+    return fail(403, 'TK_AI_CONSENT', 'AI reading is off. To use it, read the updated note in Settings → Privacy and turn it on.')
+  }
 
   // 3. A known action with a valid payload
   let body: unknown
@@ -103,25 +130,25 @@ Deno.serve(async (req) => {
   const usageId = (quota as { id: number; remaining: number }).id
   const remaining = (quota as { id: number; remaining: number }).remaining
 
-  // 5. Claude, with one retry on invalid output, inside one 30 s deadline
+  // 5. The AI service, with one retry on invalid output, inside one 30 s deadline
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS)
   let result: Awaited<ReturnType<typeof runValidated>> | null = null
   let failure: { status: number; code: string; message: string } | null = null
   try {
-    result = await runValidated(handler, () => askClaude(handler, payload.data, controller.signal))
+    result = await runValidated(handler, () => ask(handler, payload.data, controller.signal))
     if (!result.ok) failure = { status: 422, code: 'TK_AI_UNREADABLE', message: "AI couldn't read that clearly. Try again or enter it by hand." }
   } catch (err) {
     failure =
       controller.signal.aborted
         ? { status: 504, code: 'TK_AI_TIMEOUT', message: 'AI reading took too long. Try again or enter it by hand.' }
-        : err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError
-          ? { status: 503, code: 'TK_AI_BUSY', message: 'AI reading is busy right now. Try again in a minute or enter it by hand.' }
+        : err instanceof ProviderError && (err.status === 429 || err.status >= 500)
+          ? { status: 503, code: 'TK_AI_BUSY', message: 'AI reading is busy or has reached its free limit. Try again later or enter it by hand.' }
           : { status: 502, code: 'TK_AI_ERROR', message: 'AI reading is unavailable right now. You can enter it by hand.' }
-    // Status and class; for a 400, Anthropic's reason too (it names the bad parameter, not the user's content)
+    // Status, plus the service's reason when it refused the request or key (it names the problem, not the user's content)
     console.error(
-      'ai-parse', handler.quota, err instanceof Anthropic.APIError ? err.status : (err as Error).name,
-      err instanceof Anthropic.BadRequestError ? err.message.slice(0, 300) : '',
+      'ai-parse', provider, handler.quota, err instanceof ProviderError ? err.status : (err as Error).name,
+      err instanceof ProviderError && err.status < 500 ? err.detail.slice(0, 300) : '',
     )
   } finally {
     clearTimeout(timer)
@@ -130,7 +157,7 @@ Deno.serve(async (req) => {
   // 6. Log tokens; a failed call gives the quota slot back (ok = false is not counted)
   await supabase.rpc('finish_ai_usage', {
     p_id: usageId,
-    p_model: handler.model,
+    p_model: MODELS[provider][handler.tier],
     p_input: result?.inputTokens ?? 0,
     p_output: result?.outputTokens ?? 0,
     p_ok: result?.ok === true,
