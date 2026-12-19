@@ -108,6 +108,7 @@ Step progress:
 - **Step 13 (`0013`):** `bodyShape.ts`, `bodyProjection.ts`, Progress → Ahead. Photos in the private bucket `progress-photos`, read with `download()` so no link exists; `deleteMyAccount` deletes them first.
 - **Step 14 (`0014`):** web push on both phones (no Capacitor). `claim_due_reminders()` decides what is due; pg_cron calls `send-reminders` every 15 min; `public/push-sw.js` shows it. Hidden until `VITE_VAPID_PUBLIC_KEY` is set. `feedback` + `FeedbackForm` (Settings, crash screen).
 - **Files in, analysis out (after Step 15):** InBody app CSV (`reportsFromTable`: compact dates, segments, device; weights can also fill missing weigh-ins). Food diary by Excel: `src/domain/foodSheet.ts` + `FoodHistory.tsx` (download with logged meals, upload; ids come from the content plus the user id, so re-uploading adds nothing; undo). `src/domain/bodyStory.ts` + `StoryCard.tsx` (Progress → Trends) lines up tests, workouts and food; tests under 21 days apart are grouped; it states patterns, never causes.
+- **Open sign-up (`0015`):** invite codes removed at the owner's request. The 18+ check and the account limit (`app_config.max_accounts`, 5) stay in `enforce_signup`. `check_invite` now only answers 'ok' or 'full'; the `invites` table is unused.
 - **Step 15:** version 2.0.0 and [docs/RELEASE.md](docs/RELEASE.md) (order, secrets, rollback, phone checklist).
 
 ## Open items

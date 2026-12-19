@@ -82,17 +82,9 @@ export async function createDb(upTo?: string): Promise<PGlite> {
   return db
 }
 
-let inviteCounter = 0
-
-// Signs a user up the way the app does: with a fresh invite code and an adult date of birth (override via meta)
+// Signs a user up the way the app does: with an adult date of birth (override via meta)
 export async function addUser(db: PGlite, id: string, meta: Record<string, unknown> = {}): Promise<void> {
-  const hasInvites = (await db.query(`select to_regclass('public.invites') as t`)).rows[0] as { t: string | null }
-  let fullMeta = meta
-  if (hasInvites.t && !('invite_code' in meta)) {
-    const code = `TEST-${String(++inviteCounter).padStart(4, '0')}`
-    await db.query('insert into public.invites (code) values ($1)', [code])
-    fullMeta = { invite_code: code, date_of_birth: '1990-01-01', ...meta }
-  }
+  const fullMeta = { date_of_birth: '1990-01-01', ...meta }
   await db.query('insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)', [id, `${id.slice(0, 8)}@test.local`, fullMeta])
 }
 

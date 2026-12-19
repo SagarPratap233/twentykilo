@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOn, inviteProblem, latestConsents, normaliseInvite, signupDobProblem } from './profile'
+import { ageOn, latestConsents, signupDobProblem } from './profile'
 
 const today = new Date(2026, 11, 17) // 17 Dec 2026, local time
 
@@ -14,18 +14,6 @@ describe('age gate', () => {
     expect(signupDobProblem('2008-12-17', today)).toBeNull()
     expect(signupDobProblem('', today)).toMatch(/date of birth/)
     expect(signupDobProblem('2030-01-01', today)).toMatch(/future/)
-  })
-})
-
-describe('invites', () => {
-  it('accepts codes typed in any case or with spaces', () => {
-    expect(normaliseInvite(' tk-ab cd ')).toBe('TK-ABCD')
-  })
-  it('explains each check result', () => {
-    expect(inviteProblem('ok')).toBeNull()
-    expect(inviteProblem('used')).toMatch(/already/)
-    expect(inviteProblem('full')).toMatch(/full/)
-    expect(inviteProblem('invalid')).toMatch(/valid/)
   })
 })
 

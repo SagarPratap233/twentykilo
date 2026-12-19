@@ -18,6 +18,7 @@ Supabase → SQL Editor. Run each file in [supabase/migrations](../supabase/migr
 | `0012_goal_weight.sql` | Goal weight |
 | `0013_progress_photos.sql` | Private photo storage |
 | `0014_reminders_feedback.sql` | Reminders and problem reports |
+| `0015_open_signup.sql` | Sign-up without an invite code |
 
 Then check that every table is locked to its owner. This must return no rows:
 
@@ -75,7 +76,7 @@ Body reports and weekly totals are never sent to Gemini's free tier; the server 
 
 ## Test on both phones
 
-- [ ] Sign up with an invite, consent, onboarding
+- [ ] Sign up, consent, onboarding
 - [ ] Import a history file; import it again and nothing is added twice
 - [ ] Three workouts, one with the app closed halfway
 - [ ] Meals for a week: typed, photographed, and one while offline

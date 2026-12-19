@@ -78,25 +78,6 @@ export function signupDobProblem(dateOfBirth: string, today: Date): string | nul
   return null
 }
 
-// Invite codes are stored upper-case; people type them any way
-export function normaliseInvite(code: string): string {
-  return code.trim().toUpperCase().replace(/\s+/g, '')
-}
-
-export function invitePattern(code: string): boolean {
-  return /^[A-Z0-9-]{6,32}$/.test(normaliseInvite(code))
-}
-
-// What check_invite() returned, in words
-export function inviteProblem(status: string): string | null {
-  switch (status) {
-    case 'ok': return null
-    case 'used': return 'That invite code has already been used.'
-    case 'full': return 'TwentyKilo is full right now. Ask the person who invited you.'
-    default: return "That invite code isn't valid. Check it and try again."
-  }
-}
-
 export type Consents = Record<ConsentKind, boolean>
 
 // Latest decision per kind wins; nothing recorded means no

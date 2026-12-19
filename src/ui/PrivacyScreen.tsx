@@ -33,7 +33,7 @@ export function PrivacyScreen({ onBack }: { onBack: () => void }) {
           <li><strong>Change your mind:</strong> Settings → Privacy. Turning a consent off stops new use straight away.</li>
           <li><strong>Delete it:</strong> Settings → Your data → Delete my account removes your account and every row and photo, immediately.</li>
         </ul>
-        <p className="muted">TwentyKilo is a private, invite-only app for adults (18+). It gives general fitness guidance, not medical advice.</p>
+        <p className="muted">TwentyKilo is an app for adults (18+). It gives general fitness guidance, not medical advice.</p>
       </section>
     </>
   )

@@ -20,7 +20,7 @@ describe('errorMessage', () => {
     expect(errorMessage({ message: 'Invalid login credentials' })).toMatch(/don’t match/)
   })
   it('explains refused sign-ups and AI limits without codes', () => {
-    expect(errorMessage({ message: 'Database error saving new user' })).toMatch(/invite code and date of birth/)
+    expect(errorMessage({ message: 'Database error saving new user' })).toMatch(/date of birth/)
     expect(errorMessage(new Error('TK_SIGNUP_FULL: TwentyKilo is full right now.'))).toMatch(/full/)
     expect(errorMessage(new Error('TK_AI_LIMIT: meal_image'))).not.toMatch(/TK_/)
   })

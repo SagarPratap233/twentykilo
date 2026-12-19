@@ -1,7 +1,7 @@
 import { supabase } from './supabase'
 import { deleteAllPhotos } from './photos'
 import { OWNED_TABLES } from '../domain/ownedTables'
-import { CONSENT_VERSION, latestConsents, normaliseInvite, type ConsentKind, type Consents, type Profile } from '../domain/profile'
+import { CONSENT_VERSION, latestConsents, type ConsentKind, type Consents, type Profile } from '../domain/profile'
 
 type ProfileDb = {
   sex: Profile['sex']
@@ -15,11 +15,11 @@ type ProfileDb = {
 
 const EMPTY_PROFILE: Profile = { sex: null, dateOfBirth: null, heightMm: null, experience: null, goal: null, goalWeightG: null, onboardedAt: null }
 
-// 'ok' | 'used' | 'invalid' | 'full'. Safe to call before signing up.
-export async function checkInvite(code: string): Promise<string> {
-  const { data, error } = await supabase.rpc('check_invite', { p_code: normaliseInvite(code) })
+// True when the account limit is reached. Safe to call before signing up. (check_invite is the function's old name.)
+export async function signupIsFull(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('check_invite', { p_code: '' })
   if (error) throw error
-  return String(data)
+  return data === 'full'
 }
 
 export async function loadProfile(): Promise<Profile> {

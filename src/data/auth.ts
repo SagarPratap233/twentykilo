@@ -1,12 +1,12 @@
 import { supabase } from './supabase'
 
 // Returns true when the account still needs its email confirmed before signing in
-// The invite code and date of birth go in the sign-up metadata; the database checks both (migration 0004)
-export async function signUp(email: string, password: string, extra: { inviteCode: string; dateOfBirth: string }): Promise<boolean> {
+// The date of birth goes in the sign-up metadata; the database checks it (migration 0015)
+export async function signUp(email: string, password: string, dateOfBirth: string): Promise<boolean> {
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { invite_code: extra.inviteCode, date_of_birth: extra.dateOfBirth } },
+    options: { data: { date_of_birth: dateOfBirth } },
   })
   if (error) throw error
   return data.session === null

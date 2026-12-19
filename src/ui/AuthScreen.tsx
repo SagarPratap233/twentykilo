@@ -1,14 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { requestPasswordReset, signIn, signUp } from '../data/auth'
-import { checkInvite } from '../data/account'
-import { inviteProblem, normaliseInvite, signupDobProblem } from '../domain/profile'
+import { signupIsFull } from '../data/account'
+import { signupDobProblem } from '../domain/profile'
 import { errorMessage } from './errorMessage'
 
 export function AuthScreen() {
   const [mode, setMode] = useState<'signIn' | 'signUp' | 'reset'>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [invite, setInvite] = useState('')
   const [dob, setDob] = useState('')
   const [todayIso] = useState(() => new Date().toISOString().slice(0, 10))
   const [error, setError] = useState<string | null>(null)
@@ -32,15 +31,13 @@ export function AuthScreen() {
         // Check what we can first: the server refuses these too, but can't say why
         const dobProblem = signupDobProblem(dob, new Date())
         if (dobProblem) throw new Error(dobProblem)
-        const codeProblem = inviteProblem(await checkInvite(invite))
-        if (codeProblem) throw new Error(codeProblem)
-        const needsConfirm = await signUp(email.trim(), password, { inviteCode: normaliseInvite(invite), dateOfBirth: dob })
+        if (await signupIsFull()) throw new Error("TwentyKilo is full right now, so it can't take new accounts.")
+        const needsConfirm = await signUp(email.trim(), password, dob)
         if (!needsConfirm) return
         // Without this the button just stops spinning and nothing seems to happen
         setInfo(`Almost there: we sent a confirmation link to ${email.trim()}. Open it, then sign in here.`)
         setMode('signIn')
         setPassword('')
-        setInvite('')
       }
     } catch (err) {
       setError(errorMessage(err))
@@ -76,26 +73,11 @@ export function AuthScreen() {
           required
         />)}
         {mode === 'signUp' && (
-          <>
-            <label className="field">
-              Invite code
-              <input
-                type="text"
-                autoCapitalize="characters"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="From the person who invited you"
-                value={invite}
-                onChange={(e) => setInvite(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field">
-              Date of birth
-              <input type="date" value={dob} max={todayIso} onChange={(e) => setDob(e.target.value)} required />
-              <span className="row-hint">You must be 18 or over. Used for your calorie targets.</span>
-            </label>
-          </>
+          <label className="field">
+            Date of birth
+            <input type="date" value={dob} max={todayIso} onChange={(e) => setDob(e.target.value)} required />
+            <span className="row-hint">You must be 18 or over. Used for your calorie targets.</span>
+          </label>
         )}
         {info && <p className="notice">{info}</p>}
         {error && <p className="error">{error}</p>}

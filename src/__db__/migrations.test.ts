@@ -45,15 +45,14 @@ describe('0003 units', () => {
   })
 })
 
-describe('0004 invites, age gate, profiles, consent', () => {
+describe('0004 and 0015 sign-up, age gate, profiles, consent', () => {
   const user = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
-  it('refuses sign-up without a valid, unused invite code', async () => {
+  it('signs up without an invite code', async () => {
     const db = await createDb()
-    await db.query(`insert into public.invites (code) values ('GOOD-CODE')`)
-    await expect(addUser(db, user(1), { invite_code: 'NOPE-CODE', date_of_birth: '1990-01-01' })).rejects.toThrow(/TK_SIGNUP_INVITE/)
-    await addUser(db, user(1), { invite_code: 'good-code', date_of_birth: '1990-01-01' }) // case and spaces don't matter
-    await expect(addUser(db, user(2), { invite_code: 'GOOD-CODE', date_of_birth: '1990-01-01' })).rejects.toThrow(/TK_SIGNUP_INVITE/)
+    await addUser(db, user(1))
+    await addUser(db, user(2), { invite_code: 'ANYTHING' }) // a phone still on the previous version
+    expect((await db.query('select 1 from public.profiles')).rows).toHaveLength(2)
   })
 
   it('refuses a 6th account', async () => {
@@ -64,24 +63,20 @@ describe('0004 invites, age gate, profiles, consent', () => {
 
   it('refuses anyone under 18', async () => {
     const db = await createDb()
-    await db.query(`insert into public.invites (code) values ('TEEN-CODE')`)
     const seventeen = new Date()
     seventeen.setFullYear(seventeen.getFullYear() - 17)
     await expect(
-      addUser(db, user(1), { invite_code: 'TEEN-CODE', date_of_birth: seventeen.toISOString().slice(0, 10) }),
+      addUser(db, user(1), { date_of_birth: seventeen.toISOString().slice(0, 10) }),
     ).rejects.toThrow(/TK_SIGNUP_AGE/)
-    await expect(addUser(db, user(1), { invite_code: 'TEEN-CODE' })).rejects.toThrow(/TK_SIGNUP_DOB/)
+    await expect(addUser(db, user(1), { date_of_birth: null })).rejects.toThrow(/TK_SIGNUP_DOB/)
   })
 
-  it('the sign-up form can check a code first, without revealing who used it', async () => {
+  it('the sign-up form can ask whether there is room, and nothing else', async () => {
     const db = await createDb()
-    await db.query(`insert into public.invites (code) values ('FREE-CODE'), ('USED-CODE')`)
-    await addUser(db, user(1), { invite_code: 'USED-CODE', date_of_birth: '1990-01-01' })
-    const check = (code: string) =>
-      asUser(db, null, (q) => q.query<{ r: string }>('select public.check_invite($1) as r', [code])).then((rows) => rows[0]?.r)
-    expect(await check('FREE-CODE')).toBe('ok')
-    expect(await check('USED-CODE')).toBe('used')
-    expect(await check('WHAT-EVER')).toBe('invalid')
+    const ask = () => asUser(db, null, (q) => q.query<{ r: string }>(`select public.check_invite('') as r`)).then((rows) => rows[0]?.r)
+    expect(await ask()).toBe('ok')
+    for (let i = 1; i <= 5; i++) await addUser(db, user(i))
+    expect(await ask()).toBe('full')
     await expect(asUser(db, null, (q) => q.query('select * from public.invites'))).rejects.toThrow(/permission denied/)
   })
 
@@ -122,8 +117,6 @@ describe('0004 invites, age gate, profiles, consent', () => {
       const left = await db.query(`select 1 from public.${table_name} where user_id = $1`, [A])
       expect(left.rows, table_name).toHaveLength(0)
     }
-    const invites = await db.query(`select 1 from public.invites where used_by = $1`, [A])
-    expect(invites.rows).toHaveLength(0)
   })
 })
 
