@@ -68,7 +68,11 @@ Deno.serve(async (req) => {
     { global: { headers: { Authorization: authorization } }, auth: { persistSession: false } },
   )
   const { data: userData, error: userError } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
-  if (userError || !userData.user) return fail(401, 'auth', 'Your session has expired. Sign out and sign back in.')
+  if (userError || !userData.user) {
+    // Why sign-in failed (e.g. "invalid JWT", "Invalid API key"): never contains the token itself
+    console.error('ai-parse auth', userError?.status ?? '', userError?.message?.slice(0, 120) ?? 'no user')
+    return fail(401, 'auth', 'Your session has expired. Sign out and sign back in.')
+  }
 
   // 2. Consent (c): sending content to Claude
   const { data: consent, error: consentError } = await supabase.rpc('has_consent', { p_kind: 'ai' })
@@ -114,8 +118,11 @@ Deno.serve(async (req) => {
         : err instanceof Anthropic.RateLimitError || err instanceof Anthropic.InternalServerError
           ? { status: 503, code: 'TK_AI_BUSY', message: 'AI reading is busy right now. Try again in a minute or enter it by hand.' }
           : { status: 502, code: 'TK_AI_ERROR', message: 'AI reading is unavailable right now. You can enter it by hand.' }
-    // Status and class only: the error message could echo the request
-    console.error('ai-parse', handler.quota, err instanceof Anthropic.APIError ? err.status : (err as Error).name)
+    // Status and class; for a 400, Anthropic's reason too (it names the bad parameter, not the user's content)
+    console.error(
+      'ai-parse', handler.quota, err instanceof Anthropic.APIError ? err.status : (err as Error).name,
+      err instanceof Anthropic.BadRequestError ? err.message.slice(0, 300) : '',
+    )
   } finally {
     clearTimeout(timer)
   }

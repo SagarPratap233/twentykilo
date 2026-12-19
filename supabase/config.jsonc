@@ -157,16 +157,7 @@
 
     // Store analytical data in S3 for running ETL jobs over Iceberg Catalog
     // This feature is only available on the hosted platform.
-    // Edge Functions. ai-parse is the only thing that talks to Claude; its prompts ship with it.
-  "functions": {
-    "ai-parse": {
-      // The function checks the user itself (auth.getUser); the gateway check only understands legacy JWT keys
-      "verify_jwt": false,
-      "static_files": ["./functions/ai-parse/prompts/*.md"]
-    }
-  },
-
-  "analytics": {
+    "analytics": {
       "enabled": false,
       "max_namespaces": 5,
       "max_tables": 10,
@@ -188,6 +179,15 @@
       // "buckets": {
       //   "documents-openai": {}
       // },
+    }
+  },
+
+  // Edge Functions. ai-parse is the only thing that talks to Claude; its prompts ship with it.
+  "functions": {
+    "ai-parse": {
+      // The function checks the user itself (auth.getUser); the gateway check only understands legacy JWT keys
+      "verify_jwt": false,
+      "static_files": ["./functions/ai-parse/prompts/*.md"]
     }
   },
 
