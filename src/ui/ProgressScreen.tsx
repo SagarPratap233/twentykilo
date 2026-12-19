@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { exerciseName } from '../domain/catalog'
 import { formatWeight, gramsFromInput, inUnit, weightNumber, type WeightUnit } from '../domain/units'
 import { useApp, useUnit } from './appContext'
 import { BodyProgress } from './BodyProgress'
+import { TrendsProgress } from './TrendsProgress'
+const BodyView = lazy(() => import('./BodyView').then((m) => ({ default: m.BodyView })))
 import { seriesByExercise, totalSeries, type Point } from '../domain/stats'
 import { loadHistory } from '../data/workouts'
 import { Chevron, Icon, Segmented } from './kit'
@@ -15,14 +17,14 @@ const shortDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, {
 
 export function ProgressScreen() {
   const health = useApp().consents.health
-  const [part, setPart] = useState<'strength' | 'body'>('strength')
+  const [part, setPart] = useState<'strength' | 'body' | 'trends' | 'future'>('strength')
   return (
     <>
       <h1>Progress</h1>
       {health && (
-        <Segmented label="Progress" value={part} options={[{ id: 'strength', label: 'Strength' }, { id: 'body', label: 'Body' }]} onChange={setPart} />
+        <Segmented label="Progress" value={part} options={[{ id: 'strength', label: 'Strength' }, { id: 'body', label: 'Body' }, { id: 'trends', label: 'Trends' }, { id: 'future', label: 'Ahead' }]} onChange={setPart} />
       )}
-      {part === 'body' && health ? <BodyProgress /> : <StrengthProgress />}
+      {part === 'body' && health ? <BodyProgress /> : part === 'trends' && health ? <TrendsProgress /> : part === 'future' && health ? <Suspense fallback={<p className="muted">Loading…</p>}><BodyView /></Suspense> : <StrengthProgress />}
     </>
   )
 }

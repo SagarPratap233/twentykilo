@@ -1,0 +1,13 @@
+Date (yyyy/mm/dd),Workout,Workout Name,Program Name,Body Weight (KG),Exercise,Sets×Reps,Sets×Time,Top Set (Reps×KG),e1RM (KG),Reps,Volume (KG),Workout Volume (KG),Duration (hours),Start Time (h:mm),End Time (h:mm),Notes,Set 1 (Reps),Set 1 (KG),Set 2 (Reps),Set 2 (KG),Set 3 (Reps),Set 3 (KG),Set 4 (Reps),Set 4 (KG),Set 5 (Reps),Set 5 (KG),Set 1 (Time),Set 2 (Time),Set 3 (Time)
+2026/10/01,1,Workout A,Old plan,,Squat,,,,,,,,,7:05 AM,,,5,60,5,60,5,60,5,60,5,60,,,
+2026/10/01,1,Workout A,Old plan,,Pullups,,,,,,,,,7:05 AM,,,5,-20,5,-20,4,0,,,,,,,
+2026/11/02,2,Workout A,Stronglifts 5×5 Intermediate,,Squat,,,,,,,,,6:30 PM,,,5,80,5,72.5,5,72.5,5,72.5,5,72.5,,,
+2026/11/02,2,Workout A,Stronglifts 5×5 Intermediate,,Side Raise,,,,,,,,,6:30 PM,,,10,5,8,7.5,6,10,,,,,,,
+2026/11/04,3,Workout B,Stronglifts 5×5 Intermediate,,Deadlift,,,,,,,,,12:15 PM,,,5,100,0,90,0,90,0,90,0,90,,,
+2026/11/04,3,Workout B,Stronglifts 5×5 Intermediate,,Planks,,,,,,,,,12:15 PM,,,,,,,,,,,,,30,30,25
+2026/11/06,4,Workout A,Stronglifts 5×5 Intermediate,,Squat,,,,,,,,,6:40 PM,,,3,82.5,5,75,5,75,5,75,5,75,,,
+2026/11/06,4,Workout A,Stronglifts 5×5 Intermediate,,Side Raise,,,,,,,,,6:40 PM,,,10,5,8,7.5,6,10,,,,,,,
+2026/11/09,5,Workout B,Stronglifts 5×5 Intermediate,,Deadlift,,,,,,,,,6:35 PM,,,5,105,5,95,5,95,5,95,5,95,,,
+2026/11/09,5,Workout B,Stronglifts 5×5 Intermediate,,Planks,,,,,,,,,6:35 PM,,,,,,,,,,,,,0,0,0
+2026/11/11,6,Workout A,Stronglifts 5×5 Intermediate,,Squat,,,,,,,,,6:45 PM,,,2,82.5,5,75,3,75,0,75,0,75,,,
+2026/11/11,6,Workout A,Stronglifts 5×5 Intermediate,,Side Raise,,,,,,,,,6:45 PM,,,0,5,0,7.5,0,10,,,,,,,

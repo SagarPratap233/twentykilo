@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
-import { loadWeights } from '../data/body'
+import { loadInsights, type Insights } from '../data/insights'
 import { saveTarget } from '../data/targets'
 import { saveProfile } from '../data/account'
+import { adaptiveProposal, estimateMaintenance, MIN_DAYS } from '../domain/energy'
+import { currentReport } from '../domain/bca'
 import { ageOn, GOAL_LABELS, type Goal } from '../domain/profile'
-import { DEFAULT_ACTIVITY, DEFAULT_RATE, manualWarning, macroKcal, RATE_CHOICES, suggestTargets, type TargetInputs } from '../domain/targets'
+import { DEFAULT_ACTIVITY, DEFAULT_RATE, manualWarning, macroKcal, RATE_CHOICES, suggestTargets, targetOn, type TargetInputs } from '../domain/targets'
 import { localDate, smoothWeights } from '../domain/trend'
 import { formatWeight } from '../domain/units'
 import { NumberField } from './fields'
-import { Chevron, Icon, Segmented } from './kit'
+import { Chevron, Icon, Segmented, ToggleRow } from './kit'
+import { targetInputs } from './targetInputs'
 import { useApp } from './appContext'
 import { errorMessage } from './errorMessage'
 
@@ -16,7 +19,8 @@ const ratePct = (r: number) => `${r > 0 ? '+' : ''}${(r * 100).toFixed(2).replac
 export function GoalScreen({ onDone }: { onDone: () => void }) {
   const app = useApp()
   const p = app.profile
-  const [trendG, setTrendG] = useState<number | null | undefined>(undefined)
+  const [data, setData] = useState<Insights | null>(null)
+  const [measured, setMeasured] = useState(false) // use real energy use from the logs instead of BMR × activity
   const [goal, setGoal] = useState<Goal>(p.goal ?? 'maintain')
   const [rate, setRate] = useState(DEFAULT_RATE[p.goal ?? 'maintain'])
   const [mode, setMode] = useState<'suggested' | 'manual'>('suggested')
@@ -29,12 +33,19 @@ export function GoalScreen({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     let cancelled = false
-    loadWeights()
-      .then((w) => { if (!cancelled) setTrendG(smoothWeights(w).at(-1)?.trendG ?? null) })
+    loadInsights()
+      .then((d) => {
+        if (cancelled) return
+        setData(d)
+        const target = targetOn(d.targets, d.today)
+        const known = targetInputs(p, d)
+        setMeasured(target?.measured === true || (known !== null && adaptiveProposal(d.weights, d.intake, target, known, d.today) !== null))
+      })
       .catch((err: unknown) => { if (!cancelled) setError(errorMessage(err)) })
     return () => { cancelled = true }
-  }, [])
+  }, [p])
 
+  const trendG = data ? (smoothWeights(data.weights).at(-1)?.trendG ?? null) : undefined
   const age = p.dateOfBirth ? ageOn(p.dateOfBirth, now) : null
   const missing = [
     !p.sex && 'your sex (Settings → Profile)',
@@ -49,7 +60,7 @@ export function GoalScreen({ onDone }: { onDone: () => void }) {
       <h1 className="title-lg grow">Targets</h1>
     </header>
   )
-  if (trendG === undefined) return <>{header}<p className="muted">Loading…</p></>
+  if (!data || trendG === undefined) return <>{header}{error ? <p className="error">{error}</p> : <p className="muted">Loading…</p>}</>
   if (missing.length > 0 || !p.sex || age === null || !p.heightMm || trendG === null) {
     return (
       <>
@@ -63,10 +74,11 @@ export function GoalScreen({ onDone }: { onDone: () => void }) {
     )
   }
 
-  const inputs: TargetInputs = {
-    sex: p.sex, ageYears: age, heightCm: p.heightMm / 10, weightKg: trendG / 1000,
-    leanMassKg: null, bodyFatPct: null, activityFactor: DEFAULT_ACTIVITY, goal, ratePerWeek: rate,
-  }
+  const known = targetInputs(p, data)!
+  const estimate = estimateMaintenance(data.weights, data.intake, data.today)
+  const useMeasured = measured && estimate.ok
+  const inputs: TargetInputs = { ...known, goal, ratePerWeek: rate, measuredTdeeKcal: useMeasured ? estimate.maintenance : null }
+  const report = currentReport(data.reports, data.today)
   const s = suggestTargets(inputs)
   const warning = mode === 'manual' ? manualWarning(manual.kcal, p.sex, s.bmr) : null
   const manualMismatch = mode === 'manual' ? Math.abs(macroKcal(manual) - manual.kcal) : 0
@@ -142,7 +154,9 @@ export function GoalScreen({ onDone }: { onDone: () => void }) {
               <li>
                 <span className="row-title">Inputs</span>
                 <span className="row-hint">
-                  {p.sex}, {age} years, {p.heightMm / 10} cm, trend weight {formatWeight(trendG, 'kg')}, activity {DEFAULT_ACTIVITY} (light activity plus lifting; steps will refine this)
+                  {p.sex}, {age} years, {p.heightMm / 10} cm, trend weight {formatWeight(trendG, 'kg')}
+                  {report && `, body fat ${report.bodyFatPct}% from your report of ${new Date(report.date).toLocaleDateString()}`}
+                  {useMeasured ? `, energy use measured over ${estimate.days} days` : `, activity ${DEFAULT_ACTIVITY} (light activity plus lifting)`}
                 </span>
               </li>
             </ol>
@@ -169,10 +183,13 @@ export function GoalScreen({ onDone }: { onDone: () => void }) {
         </section>
       )}
 
-      <section className="card muted-card">
-        <h2>Adaptive suggestions</h2>
-        <p className="muted">After 14 days of weigh-ins and food logs, TwentyKilo will compare your real trend with the plan and suggest adjustments. Coming in a later update.</p>
-      </section>
+      {estimate.ok ? (
+        <ul className="list card-list">
+          <li><ToggleRow label={`Use my measured energy use: ${estimate.maintenance.toLocaleString()} kcal`} hint={`From ${estimate.foodDays} days of food and ${estimate.weighIns} weigh-ins. The sums are in Progress → Trends.`} checked={measured} onChange={setMeasured} /></li>
+        </ul>
+      ) : (
+        <p className="muted small-note">After {MIN_DAYS} days of food logs and {MIN_DAYS} weigh-ins, TwentyKilo can work out your real energy use and suggest a better target. So far: {estimate.foodDays} and {estimate.weighIns}.</p>
+      )}
 
       {error && <p className="error">{error}</p>}
       <button className="primary" disabled={busy || (warning !== null && !confirmLow)} onClick={() => void save()}>

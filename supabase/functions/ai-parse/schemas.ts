@@ -123,6 +123,36 @@ export const ImportExtract = z.object({
 })
 export type ImportExtractT = z.infer<typeof ImportExtract>
 
+// ---- Body-composition reports (Step 11) ----
+
+export const BcaPayload = z.object({ file: FileInput })
+export const BcaExtract = z.object({
+  readable: z.boolean().describe('false if this is not a body-composition report or the numbers cannot be read'),
+  report_date: z.string().nullable().describe('Test date as YYYY-MM-DD, null if not printed'),
+  device: z.string().nullable().describe('Make and model of the machine or app, if printed'),
+  weight_kg: z.number().nullable(),
+  skeletal_muscle_kg: z.number().nullable().describe('Skeletal muscle mass (SMM), not total lean mass'),
+  fat_mass_kg: z.number().nullable(),
+  lean_mass_kg: z.number().nullable().describe('Fat-free or lean body mass'),
+  body_fat_pct: z.number().nullable(),
+  visceral_level: z.number().nullable().describe('Visceral fat level or rating, not an area in cm²'),
+  bmr_kcal: z.number().nullable(),
+  body_water_kg: z.number().nullable().describe('Total body water in kg or litres'),
+  segmental_lean_kg: z
+    .object({ left_arm: z.number().nullable(), right_arm: z.number().nullable(), left_leg: z.number().nullable(), right_leg: z.number().nullable(), trunk: z.number().nullable() })
+    .nullable(),
+})
+export type BcaExtractT = z.infer<typeof BcaExtract>
+
+// ---- Weekly summary (Step 12): only totals the app already calculated ----
+
+const stat = z.number().min(-10_000).max(10_000).nullable()
+export const WeeklyPayload = z.object({
+  avg_kcal: stat, target_kcal: stat, protein_days_hit: stat, food_days_logged: stat,
+  workouts_done: stat, workouts_planned: stat, weight_change_kg: stat, goal: z.enum(['cut', 'recomp', 'lean_bulk', 'maintain']).nullable(),
+}).strict()
+export const WeeklySummary = z.object({ observation: z.string().describe('One or two short sentences') })
+
 // The request body every action shares
 export const RequestBody = z.object({ action: z.string().regex(/^[a-z_]{2,40}$/), payload: z.unknown() })
 

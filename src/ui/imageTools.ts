@@ -34,3 +34,9 @@ export async function fileToBase64(file: Blob): Promise<string> {
   for (let i = 0; i < buf.length; i += 0x8000) binary += String.fromCharCode(...buf.subarray(i, i + 0x8000))
   return btoa(binary)
 }
+
+// For storing a photo: same shrinking, and redrawing it also drops location and camera details
+export async function toJpegBlob(img: ImageBitmap): Promise<Blob> {
+  const base64 = toJpegBase64(img)
+  return new Blob([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' })
+}

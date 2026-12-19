@@ -7,6 +7,10 @@ import { deleteMyAccount, exportMyData, recordConsents, saveProfile } from '../d
 import { CONSENT_TEXT, EXPERIENCE_LABELS, GOAL_LABELS, type ConsentKind, type Experience, type Goal, type Profile, type Sex } from '../domain/profile'
 import { formatHeight } from '../domain/units'
 import { HeightField } from './fields'
+import { FeedbackForm } from './FeedbackForm'
+import { ReminderSettings } from './ReminderSettings'
+import { turnOffPush } from '../data/reminders'
+import { APP_VERSION } from '../data/feedback'
 import { EXTRA_CHOICES_S, readPrefs, REST_CHOICES_S, writePrefs, type Prefs } from '../data/prefs'
 import { formatClock } from '../domain/restTimer'
 import { Chevron, SelectRow, ToggleRow } from './kit'
@@ -78,9 +82,10 @@ export function SettingsScreen() {
     setBusy(true)
     setMessage(null)
     try {
-      clearDraft()
+      await turnOffPush().catch(() => undefined)
+      await deleteMyAccount(userId) // signs out; the app returns to the sign-in screen
+      // Only after it worked: the sign-in itself is in this storage, and deleting needs it
       try { localStorage.clear() } catch { /* nothing stored */ }
-      await deleteMyAccount() // signs out; the app returns to the sign-in screen
     } catch (err) {
       setMessage(errorMessage(err))
       setBusy(false)
@@ -106,6 +111,7 @@ export function SettingsScreen() {
   async function handleSignOut() {
     clearDraft() // the next person on this phone shouldn't see your unfinished workout
     try {
+      await turnOffPush().catch(() => undefined)
       await signOut()
     } catch (err) {
       setMessage(errorMessage(err))
@@ -261,6 +267,8 @@ export function SettingsScreen() {
       </ul>
       <p className="muted small-note">These settings are saved on this phone.</p>
 
+      <ReminderSettings />
+
       {!installed && (canInstall || isIos()) && (
         <>
           <h2 className="section-title">Install</h2>
@@ -340,6 +348,8 @@ export function SettingsScreen() {
         </li>
       </ul>
       {message && <p className="muted" role="status">{message}</p>}
+      <FeedbackForm route="settings" />
+      <p className="muted center small-note">TwentyKilo {APP_VERSION}</p>
     </>
   )
 }

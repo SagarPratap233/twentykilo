@@ -11,6 +11,7 @@ export type Profile = {
   heightMm: number | null
   experience: Experience | null
   goal: Goal | null
+  goalWeightG: number | null
   onboardedAt: string | null
 }
 

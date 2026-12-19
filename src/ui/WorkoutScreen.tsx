@@ -18,6 +18,7 @@ import { useWakeLock } from './useWakeLock'
 import { useApp, useUnit } from './appContext'
 import { MeasureCard, WeighInCard } from './BodyCards'
 import { DayRing } from './DayRing'
+import { InsightCards } from './InsightCards'
 import { errorMessage } from './errorMessage'
 
 function equipmentOf(slot: Slot): Equipment {
@@ -368,6 +369,7 @@ export function WorkoutScreen({ onOpenPrograms, onFocusChange }: Props) {
       {health && (
         <>
           <DayRing />
+          <InsightCards />
           <WeighInCard />
           <MeasureCard />
         </>

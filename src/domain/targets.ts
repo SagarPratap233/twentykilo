@@ -25,6 +25,7 @@ export type TargetInputs = {
   leanMassKg: number | null // from a body-composition report (Step 11)
   bodyFatPct: number | null
   activityFactor: number
+  measuredTdeeKcal?: number | null // real maintenance from logs (Step 12); replaces BMR × activity
   goal: Goal
   ratePerWeek: number // fraction of body weight, e.g. -0.005
 }
@@ -76,8 +77,11 @@ export function suggestTargets(i: TargetInputs): Suggestion {
   const b = bmr(i)
   steps.push(b.step)
 
-  const tdee = b.kcal * i.activityFactor
-  steps.push({ label: 'Daily energy use', detail: `BMR ${r0(b.kcal)} × activity ${i.activityFactor}`, value: `${r0(tdee)} kcal` })
+  const measured = i.measuredTdeeKcal ?? null
+  const tdee = measured ?? b.kcal * i.activityFactor
+  steps.push(measured !== null
+    ? { label: 'Daily energy use', detail: 'measured from your own food and weight logs', value: `${r0(tdee)} kcal` }
+    : { label: 'Daily energy use', detail: `BMR ${r0(b.kcal)} × activity ${i.activityFactor}`, value: `${r0(tdee)} kcal` })
 
   const rate = Math.max(-MAX_RATE, Math.min(MAX_RATE, i.ratePerWeek))
   const rateCapped = rate !== i.ratePerWeek
@@ -131,7 +135,8 @@ export function macroKcal(m: Pick<Macros, 'proteinG' | 'fatG' | 'carbsG'>): numb
   return m.proteinG * 4 + m.fatG * 9 + m.carbsG * 4
 }
 
-export type TargetRow = Macros & { effectiveFrom: string; method: 'calculated' | 'manual' }
+// tdee and floor are what the calculation used when this target was set (null if unknown)
+export type TargetRow = Macros & { effectiveFrom: string; method: 'calculated' | 'manual'; tdee?: number | null; floor?: number | null; measured?: boolean }
 
 // Past days use the target that applied then
 export function targetOn(rows: TargetRow[], date: string): TargetRow | null {

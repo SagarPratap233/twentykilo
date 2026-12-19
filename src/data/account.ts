@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { deleteAllPhotos } from './photos'
 import { OWNED_TABLES } from '../domain/ownedTables'
 import { CONSENT_VERSION, latestConsents, normaliseInvite, type ConsentKind, type Consents, type Profile } from '../domain/profile'
 
@@ -8,10 +9,11 @@ type ProfileDb = {
   height_mm: number | null
   experience: Profile['experience']
   goal: Profile['goal']
+  goal_weight_g?: number | null
   onboarded_at: string | null
 }
 
-const EMPTY_PROFILE: Profile = { sex: null, dateOfBirth: null, heightMm: null, experience: null, goal: null, onboardedAt: null }
+const EMPTY_PROFILE: Profile = { sex: null, dateOfBirth: null, heightMm: null, experience: null, goal: null, goalWeightG: null, onboardedAt: null }
 
 // 'ok' | 'used' | 'invalid' | 'full'. Safe to call before signing up.
 export async function checkInvite(code: string): Promise<string> {
@@ -23,7 +25,7 @@ export async function checkInvite(code: string): Promise<string> {
 export async function loadProfile(): Promise<Profile> {
   const { data, error } = await supabase
     .from('profiles')
-    .select('sex, date_of_birth, height_mm, experience, goal, onboarded_at')
+    .select('*') // all columns, so a database one update behind still signs people in
     .maybeSingle()
   if (error) throw error
   const row = data as ProfileDb | null
@@ -34,6 +36,7 @@ export async function loadProfile(): Promise<Profile> {
     heightMm: row.height_mm,
     experience: row.experience,
     goal: row.goal,
+    goalWeightG: row.goal_weight_g ?? null,
     onboardedAt: row.onboarded_at,
   }
 }
@@ -45,6 +48,7 @@ export async function saveProfile(userId: string, p: Partial<Profile>): Promise<
   if (p.heightMm !== undefined) row.height_mm = p.heightMm
   if (p.experience !== undefined) row.experience = p.experience
   if (p.goal !== undefined) row.goal = p.goal
+  if (p.goalWeightG !== undefined) row.goal_weight_g = p.goalWeightG
   if (p.onboardedAt !== undefined) row.onboarded_at = p.onboardedAt
   const { error } = await supabase.from('profiles').upsert(row)
   if (error) throw error
@@ -89,7 +93,8 @@ export async function exportMyData(email: string): Promise<string> {
 }
 
 // Deletes the account and, through cascades, every row that belongs to it. Then signs out locally.
-export async function deleteMyAccount(): Promise<void> {
+export async function deleteMyAccount(userId: string): Promise<void> {
+  await deleteAllPhotos(userId) // files first: once the account is gone nobody can reach them to delete them
   const { error } = await supabase.rpc('delete_my_account')
   if (error) throw error
   await supabase.auth.signOut({ scope: 'local' })

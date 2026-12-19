@@ -101,12 +101,18 @@ Step progress:
 - **Step 7 (`0008`):** versioned `targets`; `src/domain/targets.ts` (Mifflin/Katch, floors, 1%/week cap, formula steps). `GoalScreen` with "How this is calculated". Activity is a fixed 1.375 until steps (Step 10).
 - **Step 8 (`0009`):** `foods` (shared, read-only; 44 approximate starter foods), `household_measures` (shared + per-user), `food_entries` (client ids, offline queue), `recipes`, `saved_meals`, `food_favourites`, `user_settings.day_start_hour`. `src/domain/nutrition.ts`, `mealDraft.ts`. Food tab, meal builder, recipes, ring on Today. `scripts/seed-foods.mjs` loads INDB/IFCT from a file you download (licence: check first; repo holds no data).
 - **Step 9:** ai-parse handlers `meal_text`, `meal_image`, `meal_label`, `meal_match`; review cards (numbers come from: the user's own > printed label > food DB × grams > AI estimate, which is labelled and must be checked; every item has "Edit numbers"; protein-heavy foods need grams confirmed; corrections save "my katori"). Food tab is describe-first when AI consent is on; offline typed meals queue. Eval: `tests/eval/meals.json` (10 starter meals, not weighed) + `npm run eval:meals` (needs `EVAL_EMAIL`/`EVAL_PASSWORD`).
-- **Steps 10–15:** not started.
+- **Import fix (`0010`):** the real StrongLifts export (paired set columns, `YYYY/MM/DD`, skipped/assisted/timed sets); the program comes from the latest program in the file.
+- **Step 10 (step counting, Android app):** skipped for now at the owner's request. Android uses the PWA.
+- **Step 11 (`0011`):** `body_reports`, `src/domain/bca.ts`, `BodyReports.tsx`. AI reading of reports and weekly totals is `private: true` in ai-parse: refused unless the provider is Claude; the app offers it only with `VITE_PRIVATE_AI=true`. Needs a new consent version first.
+- **Step 12 (`0012`):** goal weight; `energy.ts` (measured maintenance, goal dates, adaptive targets), `gapFill.ts`, `plateau.ts`, `weekly.ts`. Progress → Trends, cards on Today.
+- **Step 13 (`0013`):** `bodyShape.ts`, `bodyProjection.ts`, Progress → Ahead. Photos in the private bucket `progress-photos`, read with `download()` so no link exists; `deleteMyAccount` deletes them first.
+- **Step 14 (`0014`):** web push on both phones (no Capacitor). `claim_due_reminders()` decides what is due; pg_cron calls `send-reminders` every 15 min; `public/push-sw.js` shows it. Hidden until `VITE_VAPID_PUBLIC_KEY` is set. `feedback` + `FeedbackForm` (Settings, crash screen).
+- **Step 15:** version 2.0.0 and [docs/RELEASE.md](docs/RELEASE.md) (order, secrets, rollback, phone checklist).
 
 ## Open items
 
 - `.env` (Supabase URL + publishable key only) was committed in `dbc92af` and is in public history. The publishable key is designed to be public, so the risk is low; rotate it or purge history if a clean history matters.
 - The main JS bundle is just over Vite's 500 kB warning (~149 kB gzipped); consider code-splitting later.
 - Not tested against the real Supabase project from here: saving a workout, deleting data, sign-up email, Resume after the app is closed, wake lock on iOS (needs 16.4+).
-- AI runs on Gemini's free tier: Google may use and review what is sent and its terms say not to send personal data. Don't send body-composition reports (Step 11) through it.
-- Not built: Apple Health / Health Connect steps (Step 10), BCA (Step 11), adaptive targets (Step 12).
+- AI runs on Gemini's free tier: Google may use and review what is sent and its terms say not to send personal data. Body-composition reports and weekly totals must never go through it.
+- Not built: Apple Health / Health Connect steps (Step 10).

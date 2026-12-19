@@ -182,10 +182,14 @@
     }
   },
 
-  // Edge Functions. ai-parse is the only thing that talks to Claude.
+  // Edge Functions. ai-parse is the only thing that talks to an AI service.
   "functions": {
     "ai-parse": {
       // The function checks the user itself (auth.getUser); the gateway check only understands legacy JWT keys
+      "verify_jwt": false
+    },
+    // Called by pg_cron, not by users: it checks its own x-cron-secret header
+    "send-reminders": {
       "verify_jwt": false
     }
   },

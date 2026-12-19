@@ -7,6 +7,7 @@ import {
   matchExercise, parseDate, parseWeightG, programFromImport, summarize, tableFromJson,
   type ExerciseChoices, type Mapping, type Table,
 } from './importMapping'
+import { validateProgram } from './programs'
 import { formatWeight } from './units'
 
 function fixture(name: string): Table {
@@ -73,6 +74,45 @@ describe('StrongLifts export', () => {
     expect(s.workoutCount).toBe(3)
     expect(kg(s.exercises.find((e) => e.key === 'squat')!.lastWorkingG)).toBe('45 kg')
     expect(r.workouts[1]!.sets.filter((x) => x.exerciseKey === 'deadlift')).toHaveLength(1)
+  })
+})
+
+describe("the StrongLifts app's own export (reps and weight columns for every set)", () => {
+  const r = importFixture('stronglifts-app.csv')
+  const on = (i: number, key: string) => r.workouts[i]!.sets.filter((s) => s.exerciseKey === key)
+  it('reads every workout with its date and start time', () => {
+    expect(r.source).toBe('StrongLifts')
+    expect(r.problems).toEqual([])
+    expect(r.workouts).toHaveLength(6)
+    const first = new Date(r.workouts[0]!.performedAt)
+    expect([first.getFullYear(), first.getMonth(), first.getDate(), first.getHours(), first.getMinutes()]).toEqual([2026, 9, 1, 7, 5])
+    expect(new Date(r.workouts[1]!.performedAt).getHours()).toBe(18) // 6:30 PM
+    expect(new Date(r.workouts[2]!.performedAt).getHours()).toBe(12) // 12:15 PM
+  })
+  it('pairs each set with its own weight, and leaves out sets that were not done', () => {
+    expect(on(1, 'squat').map((s) => [s.reps, kg(s.weightG)])).toEqual([[5, '80 kg'], [5, '72.5 kg'], [5, '72.5 kg'], [5, '72.5 kg'], [5, '72.5 kg']])
+    expect(on(2, 'deadlift')).toHaveLength(1)
+    expect(r.skippedRows).toBe(2) // a skipped plank and a skipped side raise
+  })
+  it('keeps plank seconds as time and assisted pull-ups apart from real ones', () => {
+    expect(on(2, 'plank')).toEqual([30, 30, 25].map((reps) => ({ exerciseKey: 'plank', weightG: 0, reps, timed: true })))
+    expect(on(0, 'x_assisted_pullups')).toHaveLength(2)
+    expect(on(0, 'pullup')).toHaveLength(1)
+  })
+  it('carries on the current program only, with its set layout, weights and misses', () => {
+    let n = 0
+    const made = programFromImport(r.workouts, 'StrongLifts', () => `id-${n++}`, 'kg')!
+    expect(made.program.name).toBe('Stronglifts 5×5 Intermediate')
+    expect(made.program.workouts.map((w) => w.name)).toEqual(['Workout B', 'Workout A']) // A was last, so B is next
+    const slots = made.program.workouts.flatMap((w) => w.slots)
+    const squat = slots.find((s) => s.exerciseId === 'squat')!
+    expect(squat.structure).toEqual({ kind: 'topBackoff', topReps: 5, backoffSets: 4, backoffReps: 5, backoffPercent: 91 })
+    expect(made.states.find((s) => s.slotId === squat.id)!.state).toEqual({ workingWeightG: 82500, failStreak: 2 })
+    // Skipped last time, still in the program
+    expect(slots.find((s) => s.exerciseId === 'lateral_raise')!.structure).toMatchObject({ kind: 'ascending', sets: 3, topReps: 6, repStep: 2 })
+    expect(slots.find((s) => s.exerciseId === 'plank')!.structure).toEqual({ kind: 'timed', sets: 3, seconds: 30 })
+    expect(slots.find((s) => s.exerciseId === 'deadlift')!.startWeightG).toBe(105000)
+    expect(validateProgram(made.program)).toEqual([])
   })
 })
 

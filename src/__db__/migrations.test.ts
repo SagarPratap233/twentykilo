@@ -287,3 +287,86 @@ describe('0009 food', () => {
     expect(await asUser(db, A, (q) => q.query('select 1 from public.food_entries'))).toHaveLength(1)
   })
 })
+
+describe('0010 timed imports', () => {
+  it('keeps plank seconds as timed sets', async () => {
+    const db = await createDb()
+    await addUser(db, A)
+    const w = [{ id: '30000000-0000-4000-8000-000000000009', name: 'A', performed_at: '2026-10-01T07:00:00Z', sets: [{ exercise_key: 'plank', weight_g: 0, reps: 60, kind: 'timed' }, { exercise_key: 'squat', weight_g: 60000, reps: 5 }] }]
+    await asUser(db, A, (q) => q.query('select public.import_workouts($1::jsonb, $2::jsonb)', [JSON.stringify({ id: '20000000-0000-4000-8000-000000000009', source_label: 'x', header_signature: 'a', mapping: {} }), JSON.stringify(w)]))
+    const rows = await asUser(db, A, (q) => q.query<{ kind: string }>('select kind from public.workout_sets order by position'))
+    expect(rows.map((r) => r.kind)).toEqual(['timed', 'work'])
+  })
+})
+
+describe('0013 progress photos', () => {
+  it('only the owner can reach their folder', async () => {
+    const db = await createDb()
+    await addUser(db, A)
+    await addUser(db, B)
+    const put = (uid: string, folder: string) => asUser(db, uid, (q) => q.query(`insert into storage.objects (bucket_id, name) values ('progress-photos', $1)`, [`${folder}/2026-12-01-front.jpg`]))
+    await put(A, A)
+    await expect(put(B, A)).rejects.toThrow(/row-level security/)
+    expect(await asUser(db, A, (q) => q.query('select 1 from storage.objects'))).toHaveLength(1)
+    expect(await asUser(db, B, (q) => q.query('select 1 from storage.objects'))).toHaveLength(0)
+    expect(await asUser(db, B, (q) => q.query('delete from storage.objects returning 1'))).toHaveLength(0)
+    expect((await db.query<{ public: boolean }>(`select public from storage.buckets where id = 'progress-photos'`)).rows[0]?.public).toBe(false)
+  })
+})
+
+describe('0014 reminders', () => {
+  async function setup(kind = 'meal', time = '21:00', days = '{0,1,2,3,4,5,6}', quiet = ['22:00', '07:00']) {
+    const db = await createDb()
+    await addUser(db, A)
+    await asUser(db, A, (q) => q.query(`insert into public.user_settings (time_zone, quiet_from, quiet_to) values ('Asia/Kolkata', $1, $2)`, quiet))
+    await asUser(db, A, (q) => q.query(`insert into public.reminder_settings (kind, at_time, days) values ($1, $2, $3)`, [kind, time, days]))
+    const claim = async (utc: string) => (await db.query<{ kind: string }>('select kind from public.claim_due_reminders($1)', [utc])).rows.map((r) => r.kind)
+    return { db, claim }
+  }
+
+  it("sends once, at the right time in the user's own time zone", async () => {
+    const { claim } = await setup()
+    expect(await claim('2026-12-19T15:15:00Z')).toEqual([]) // 8:45 PM in India
+    expect(await claim('2026-12-19T15:30:00Z')).toEqual(['meal']) // 9:00 PM
+    expect(await claim('2026-12-19T15:45:00Z')).toEqual([]) // already sent
+    expect(await claim('2026-12-20T15:30:00Z')).toEqual(['meal']) // next day
+    expect(await claim('2026-12-21T16:30:00Z')).toEqual([]) // an hour late is too late
+  })
+  it('respects quiet hours, days, and turning it off', async () => {
+    expect(await (await setup('meal', '23:00')).claim('2026-12-19T17:30:00Z')).toEqual([])
+    expect(await (await setup('meal', '21:00', '{0}')).claim('2026-12-19T15:30:00Z')).toEqual([]) // a Saturday
+    expect(await (await setup('meal', '23:50', '{6}', ['00:00', '00:00'])).claim('2026-12-19T18:35:00Z')).toEqual(['meal']) // 12:05 AM Sunday, for Saturday
+    const off = await setup()
+    await asUser(off.db, A, (q) => q.query('update public.reminder_settings set enabled = false'))
+    expect(await off.claim('2026-12-19T15:30:00Z')).toEqual([])
+  })
+  it("doesn't nag about a weigh-in that's done", async () => {
+    const { db, claim } = await setup('weigh_in', '07:30')
+    await asUser(db, A, (q) => q.query(`insert into public.body_weights (date, grams) values ('2026-12-19', 80000)`))
+    expect(await claim('2026-12-19T02:00:00Z')).toEqual([])
+    expect(await claim('2026-12-20T02:00:00Z')).toEqual(['weigh_in'])
+  })
+  it('users cannot run the job, save a broken time zone, or read others’ phones', async () => {
+    const { db } = await setup()
+    await addUser(db, B)
+    await expect(asUser(db, A, (q) => q.query('select * from public.claim_due_reminders()'))).rejects.toThrow(/permission denied/)
+    await expect(asUser(db, A, (q) => q.query(`update public.user_settings set time_zone = 'Mars/Base'`))).rejects.toThrow(/time zone/)
+    const save = (uid: string) => asUser(db, uid, (q) => q.query(`select public.save_push_subscription('https://fcm.googleapis.com/x', 'k', 'a')`))
+    await save(A)
+    await save(B) // the same phone, now signed in as B
+    expect(await asUser(db, A, (q) => q.query('select 1 from public.push_subscriptions'))).toHaveLength(0)
+    expect(await asUser(db, B, (q) => q.query('select 1 from public.push_subscriptions'))).toHaveLength(1)
+  })
+})
+
+describe('every migration', () => {
+  it('leaves every table behind row-level security', async () => {
+    const db = await createDb()
+    const open = await db.query(`select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity`)
+    expect(open.rows).toEqual([])
+    const policies = (await db.query<{ tablename: string; policyname: string }>(`select tablename, policyname from pg_policies where schemaname = 'public'`)).rows
+    for (const t of ['body_reports', 'reminder_settings', 'push_subscriptions', 'feedback']) {
+      expect(policies.filter((p) => p.tablename === t).map((p) => p.policyname)).toEqual(['owner only'])
+    }
+  })
+})

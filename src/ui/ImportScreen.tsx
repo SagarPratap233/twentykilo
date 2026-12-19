@@ -68,9 +68,11 @@ export function ImportScreen({ onDone }: { onDone: () => void }) {
       const { table } = read
       if (table.rows.length === 0) throw new Error('That file has no rows to import.')
       const signature = headerSignature(table.headers)
-      // Cheapest first: a mapping you confirmed before, then a known app, then AI
+      // Cheapest first: a mapping you confirmed before (if it still finds workouts), then a known app, then AI
       const saved = await loadSavedMapping(signature).catch(() => null)
-      const known = saved ?? detectKnownMapping(table.headers)
+      const savedWorks = saved !== null && mappingProblems(saved.mapping, table.headers).length === 0
+        && applyMapping(table, saved.mapping, initialChoices(table, saved.mapping)).workouts.length > 0
+      const known = savedWorks ? saved : detectKnownMapping(table.headers)
       if (known) {
         setStage({ step: 'review', table, signature, source: known.source, mapping: known.mapping, choices: initialChoices(table, known.mapping), usedAi: false })
         return
@@ -273,7 +275,11 @@ export function ImportScreen({ onDone }: { onDone: () => void }) {
                       </select>
                       {s && (
                         <span className="row-hint">
-                          {s.sessions} sessions · last {formatWeight(s.lastWorkingG, app.weightUnit)} · best {formatWeight(s.bestSet.weightG, app.weightUnit)} × {s.bestSet.reps}
+                          {s.sessions} sessions · {s.timed
+                            ? `best ${s.bestSet.reps} seconds`
+                            : s.bestSet.weightG === 0
+                              ? `bodyweight · best ${s.bestSet.reps} reps`
+                              : `last ${formatWeight(s.lastWorkingG, app.weightUnit)} · best ${formatWeight(s.bestSet.weightG, app.weightUnit)} × ${s.bestSet.reps}`}
                         </span>
                       )}
                     </li>
@@ -281,6 +287,13 @@ export function ImportScreen({ onDone }: { onDone: () => void }) {
                 })}
               </ul>
             </>
+          )}
+
+          {result && result.skippedRows > 0 && (
+            <p className="muted small-note">{result.skippedRows} exercises you skipped (no reps logged) are left out.</p>
+          )}
+          {result && result.assistedSets > 0 && (
+            <p className="muted small-note">{result.assistedSets} assisted sets are kept as separate “Assisted …” exercises, without the help weight, so they don't count as full bodyweight sets.</p>
           )}
 
           {result && result.problems.length > 0 && (
@@ -349,6 +362,7 @@ function MappingEditor({ table, mapping, onChange }: { table: Table; mapping: Ma
     </label>
   )
   const cols = mapping.columns
+  const paired = mapping.layout === 'set_per_column' && (cols.set_weight_columns?.length ?? 0) > 0
   const setCols = (c: Partial<Mapping['columns']>) => onChange({ ...mapping, columns: { ...cols, ...c } })
   return (
     <div className="slot-editor">
@@ -361,10 +375,11 @@ function MappingEditor({ table, mapping, onChange }: { table: Table; mapping: Ma
       {col('Date', cols.date, (v) => setCols({ date: v ?? '' }), false)}
       {col('Workout name', cols.workout_name, (v) => setCols({ workout_name: v }))}
       {col('Exercise', cols.exercise, (v) => setCols({ exercise: v ?? '' }), false)}
-      {col('Weight', cols.weight, (v) => setCols({ weight: v }))}
+      {!paired && col('Weight', cols.weight, (v) => setCols({ weight: v }))}
       {mapping.layout !== 'set_per_column' && col('Reps', cols.reps, (v) => setCols({ reps: v }))}
       {mapping.layout === 'sets_in_one_row' && col('Sets', cols.sets, (v) => setCols({ sets: v }))}
-      {mapping.layout === 'set_per_column' && (
+      {paired && <p className="muted small-note">Reps and weight are read from each set's own columns.</p>}
+      {mapping.layout === 'set_per_column' && !paired && (
         <>
           <fieldset className="field">
             <legend>Set columns</legend>

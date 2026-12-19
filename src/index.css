@@ -505,3 +505,28 @@ button.notice { text-align: left; border: none; }
 .macro-edit { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .macro-edit input { padding: 10px 8px; text-align: center; }
 @media (max-width: 380px) { .macro-edit { grid-template-columns: repeat(2, 1fr); } }
+
+/* Trends */
+.stats.two { grid-template-columns: repeat(2, 1fr); }
+.stats .stat.small { font-size: 15px; padding: 0; min-height: 0; }
+.stats > div { min-width: 0; }
+.card > p.row-title { margin: 0 0 6px; }
+.chart .grid-line { stroke: var(--divider); stroke-width: 1; }
+.chart .axis-text { fill: var(--text-2); font-size: 10px; }
+.chart .band { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
+.chart .projected { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 4 4; }
+.chart .bar { fill: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.chart .bar.picked { fill: var(--accent); }
+.chart .target-line { stroke: var(--text-2); stroke-width: 1.5; stroke-dasharray: 4 4; pointer-events: none; }
+
+/* Body view and progress photos */
+.figure { width: 100%; height: 380px; display: block; }
+.figure-now { fill: var(--surface-3); stroke: var(--text-3); stroke-width: 0.6; }
+.figure-later { fill: color-mix(in srgb, var(--accent) 10%, transparent); stroke: var(--accent); stroke-width: 1; }
+input[type='range'] { padding: 0; min-height: 44px; border: none; background: none; accent-color: var(--accent); }
+.compare { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.compare img { width: 100%; border-radius: var(--radius-sm); }
+.camera { position: relative; border-radius: var(--radius-sm); overflow: hidden; background: var(--surface-2); aspect-ratio: 3 / 4; }
+.camera video, .camera .ghost-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.camera .ghost-photo { opacity: 0.35; pointer-events: none; }
+.countdown { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 800; color: var(--accent); }

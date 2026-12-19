@@ -39,6 +39,8 @@ export const CATALOG: Exercise[] = [
   { id: 'lunge', name: 'Barbell lunge', muscles: ['quads', 'glutes'], type: 'compound', equipment: 'barbell', incrementG: 2500, demoId: 'Barbell_Lunge' },
   { id: 'barbell_curl', name: 'Barbell curl', muscles: ['biceps'], type: 'isolation', equipment: 'barbell', incrementG: 2500, demoId: 'Barbell_Curl' },
   { id: 'shrug', name: 'Barbell shrug', muscles: ['back'], type: 'isolation', equipment: 'barbell', incrementG: 2500, demoId: 'Barbell_Shrug' },
+  { id: 'bench_feet_up', name: 'Feet-up bench press', muscles: ['chest', 'triceps'], type: 'compound', equipment: 'barbell', incrementG: 2500, demoId: null },
+  { id: 'skullcrusher', name: 'Skullcrusher', muscles: ['triceps'], type: 'isolation', equipment: 'barbell', incrementG: 2500, demoId: null },
   // Dumbbell
   { id: 'db_press', name: 'Dumbbell shoulder press', muscles: ['shoulders', 'triceps'], type: 'compound', equipment: 'dumbbell', incrementG: 2000, demoId: 'Standing_Dumbbell_Press' },
   { id: 'incline_db_press', name: 'Incline dumbbell press', muscles: ['chest', 'shoulders'], type: 'compound', equipment: 'dumbbell', incrementG: 2000, demoId: null },
@@ -47,7 +49,17 @@ export const CATALOG: Exercise[] = [
   { id: 'hammer_curl', name: 'Hammer curl', muscles: ['biceps'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: 'Alternate_Hammer_Curl' },
   { id: 'db_triceps_ext', name: 'Overhead triceps extension', muscles: ['triceps'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: 'Standing_Dumbbell_Triceps_Extension' },
   { id: 'lateral_raise', name: 'Lateral raise', muscles: ['shoulders'], type: 'isolation', equipment: 'dumbbell', incrementG: 1000, demoId: null },
+  { id: 'db_curl', name: 'Dumbbell curl', muscles: ['biceps'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: null },
+  { id: 'db_fly', name: 'Dumbbell fly', muscles: ['chest'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: null },
+  { id: 'db_pullover', name: 'Dumbbell pullover', muscles: ['back', 'chest'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: null },
+  { id: 'db_shrug', name: 'Dumbbell shrug', muscles: ['back'], type: 'isolation', equipment: 'dumbbell', incrementG: 2000, demoId: null },
+  { id: 'front_raise', name: 'Front raise', muscles: ['shoulders'], type: 'isolation', equipment: 'dumbbell', incrementG: 1000, demoId: null },
+  { id: 'rear_delt_raise', name: 'Rear delt raise', muscles: ['shoulders'], type: 'isolation', equipment: 'dumbbell', incrementG: 1000, demoId: null },
+  { id: 'reverse_lunge', name: 'Reverse lunge', muscles: ['quads', 'glutes'], type: 'compound', equipment: 'dumbbell', incrementG: 2000, demoId: null },
+  { id: 'wrist_curl', name: 'Wrist curl', muscles: [], type: 'isolation', equipment: 'dumbbell', incrementG: 1000, demoId: null },
   // Cable and machine
+  { id: 'triceps_ext', name: 'Triceps extension', muscles: ['triceps'], type: 'isolation', equipment: 'cable', incrementG: 2500, demoId: null },
+  { id: 'ab_pulldown', name: 'Ab pulldown', muscles: ['core'], type: 'isolation', equipment: 'cable', incrementG: 2500, demoId: null },
   { id: 'lat_pulldown', name: 'Lat pulldown', muscles: ['back', 'biceps'], type: 'compound', equipment: 'cable', incrementG: 2500, demoId: null },
   { id: 'cable_row', name: 'Seated cable row', muscles: ['back', 'biceps'], type: 'compound', equipment: 'cable', incrementG: 2500, demoId: null },
   { id: 'straight_arm_pulldown', name: 'Straight-arm pulldown', muscles: ['back'], type: 'isolation', equipment: 'cable', incrementG: 2500, demoId: 'Straight-Arm_Pulldown' },
@@ -61,6 +73,8 @@ export const CATALOG: Exercise[] = [
   { id: 'pullup', name: 'Pull-up', muscles: ['back', 'biceps'], type: 'compound', equipment: 'bodyweight', incrementG: 2500, demoId: null },
   { id: 'dips', name: 'Bench dips', muscles: ['triceps', 'chest'], type: 'compound', equipment: 'bodyweight', incrementG: 2500, demoId: 'Bench_Dips' },
   { id: 'plank', name: 'Plank', muscles: ['core'], type: 'isolation', equipment: 'bodyweight', incrementG: 0, demoId: null },
+  { id: 'pushup', name: 'Push-up', muscles: ['chest', 'triceps'], type: 'compound', equipment: 'bodyweight', incrementG: 0, demoId: null },
+  { id: 'hanging_knee_raise', name: 'Hanging knee raise', muscles: ['core'], type: 'isolation', equipment: 'bodyweight', incrementG: 0, demoId: null },
   { id: 'ab_roller', name: 'Ab roller', muscles: ['core'], type: 'isolation', equipment: 'bodyweight', incrementG: 0, demoId: 'Ab_Roller' },
 ]
 

@@ -12,12 +12,17 @@ It's a Progressive Web App: open it in Safari or Chrome and add it to your home 
 - **Today**: see the workout before you start (sets, weights, ↑ when the weight went up, estimated time), then start a full-screen session with warm-ups, one-tap sets, a rest timer and plates per side.
 - **Automatic progression**: weight goes up when every set is hit, and deloads 10% after three failed sessions, never below the empty bar.
 - **History** as a list, calendar or notes; **Progress** charts with estimated 1-rep max and a squat + bench + deadlift total.
+- **Import** your history from StrongLifts, Strong, Hevy or a spreadsheet, and carry on with the same program and weights.
+- **Food**: describe a meal, photograph it or log by hand, against calorie and protein targets worked out from your own data.
+- **Body**: weight trend, tape measurements, body-composition reports, private progress photos, and where you're heading in 12 weeks.
+- **Reminders** by notification, with quiet hours.
 
 ## Stack
 
 - React 19 + TypeScript, built with Vite, installable as a PWA (vite-plugin-pwa)
 - Supabase: Postgres, Auth, row-level security on every table
 - Vitest for the domain logic, oxlint for linting
+- AI reading through a Supabase Edge Function: Google Gemini by default, Anthropic's Claude optional
 - Sentry for error reporting (errors only, no personal data)
 
 ## Run it locally
@@ -39,6 +44,8 @@ npm run test:run   # unit tests (progression, set planning, stats, formatting…
 npm run lint       # oxlint
 npm run build      # type-check and production build
 ```
+
+To release, follow [docs/RELEASE.md](docs/RELEASE.md).
 
 CI runs all three on every push, plus a [gitleaks](https://github.com/gitleaks/gitleaks) scan that fails the build if a key or password is committed.
 

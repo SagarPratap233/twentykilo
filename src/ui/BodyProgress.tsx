@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { deleteMeasurement, deleteWeight, loadMeasurements, loadWeights, saveWeight, type Measurement } from '../data/body'
 import { addDays, smoothWeights, weeklyRate, localDate, type TrendPoint } from '../domain/trend'
 import { formatWeight, gramsFromInput, weightNumber } from '../domain/units'
+import { BodyReports } from './BodyReports'
 import { Segmented } from './kit'
 import { useApp } from './appContext'
 import { errorMessage } from './errorMessage'
@@ -45,7 +46,12 @@ export function BodyProgress() {
   if (error) return <p className="error">{error}</p>
   if (!points) return <p className="muted">Loading…</p>
   if (points.length === 0) {
-    return <div className="card empty"><p>Log your weight on the Today tab. The trend line appears after a few weigh-ins.</p></div>
+    return (
+      <>
+        <div className="card empty"><p>Log your weight on the Today tab. The trend line appears after a few weigh-ins.</p></div>
+        <BodyReports />
+      </>
+    )
   }
 
   const latest = points.at(-1)!
@@ -113,6 +119,8 @@ export function BodyProgress() {
           </div>
         )}
       </section>
+
+      <BodyReports />
 
       {waist.length > 0 && (
         <section className="card">

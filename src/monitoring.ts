@@ -50,4 +50,7 @@ export function initMonitoring(): void {
   }
 }
 
+// Links a problem report to the error behind it
+export const lastErrorId = (): string | undefined => Sentry.lastEventId()
+
 export const ErrorBoundary = Sentry.ErrorBoundary

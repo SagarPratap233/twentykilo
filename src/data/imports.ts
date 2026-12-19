@@ -66,7 +66,7 @@ export async function saveImport(meta: ImportMeta, workouts: ImportedWorkout[], 
       id: w.id,
       name: w.name,
       performed_at: w.performedAt,
-      sets: w.sets.map((s) => ({ exercise_key: s.exerciseKey, weight_g: s.weightG, reps: s.reps })),
+      sets: w.sets.map((s) => ({ exercise_key: s.exerciseKey, weight_g: s.weightG, reps: s.reps, kind: s.timed ? 'timed' : 'work' })),
     }))
     const { data, error } = await supabase.rpc('import_workouts', { p_import, p_workouts: batch })
     if (error) throw error

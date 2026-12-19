@@ -1,7 +1,7 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
-export type AiAction = 'meal_text' | 'meal_image' | 'meal_label' | 'meal_match' | 'import_mapping' | 'import_extract'
+export type AiAction = 'meal_text' | 'meal_image' | 'meal_label' | 'meal_match' | 'import_mapping' | 'import_extract' | 'bca_extract' | 'weekly_summary'
 
 // A failure the screen can explain; `code` decides whether to offer the manual path (always) or a retry
 export class AiError extends Error {
@@ -28,6 +28,10 @@ export async function callAi<T>(action: AiAction, payload: unknown): Promise<{ d
   }
   return data as { data: T; remaining: number }
 }
+
+// Reports and weekly totals are health data. They're offered to AI only when the app runs on Claude
+// (ANTHROPIC_ENABLED on the server, this flag in the app); the free Gemini service never gets them.
+export const PRIVATE_AI = import.meta.env.VITE_PRIVATE_AI === 'true'
 
 export type QuotaRow = { action: string; period: 'day' | 'week' | 'month'; max_calls: number; remaining: number }
 

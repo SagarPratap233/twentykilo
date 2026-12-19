@@ -26,6 +26,13 @@ describe('ai-parse handlers', () => {
     expect(HANDLERS.import_extract?.tier).toBe('vision')
   })
 
+  it('marks health data as private, so it can never go to the free service', () => {
+    expect(Object.entries(HANDLERS).filter(([, h]) => h.private).map(([k]) => k)).toEqual(['bca_extract', 'weekly_summary'])
+    const index = readFileSync(join(process.cwd(), 'supabase/functions/ai-parse/index.ts'), 'utf8')
+    expect(index.indexOf("handler.private && provider !== 'anthropic'")).toBeGreaterThan(0)
+    expect(index.indexOf("handler.private && provider !== 'anthropic'")).toBeLessThan(index.indexOf("rpc('consume_ai_quota'"))
+  })
+
   it('accepts valid output first time', async () => {
     const r = await runValidated(HANDLERS.meal_text!, attempt(goodMeal))
     expect(r).toMatchObject({ ok: true, inputTokens: 100, outputTokens: 20 })

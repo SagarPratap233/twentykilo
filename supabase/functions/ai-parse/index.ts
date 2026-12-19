@@ -119,6 +119,11 @@ Deno.serve(async (req) => {
   const payload = handler.payload.safeParse(parsedBody.data.payload)
   if (!payload.success) return fail(400, 'request', 'That file or text is not something AI reading can take.')
 
+  // Health reports and summaries go only to Claude, under its commercial terms
+  if (handler.private && provider !== 'anthropic') {
+    return fail(403, 'TK_AI_PRIVATE', "Photo reading is off for health reports, to keep them private. Type the numbers in instead.")
+  }
+
   // 4. Quota: checked and recorded in one transaction
   const { data: quota, error: quotaError } = await supabase.rpc('consume_ai_quota', { p_action: handler.quota })
   if (quotaError) {

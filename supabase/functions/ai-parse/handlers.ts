@@ -2,7 +2,7 @@
 // Pure: builds message content and validates output, so it is tested from src/ without Deno.
 import type { z } from 'zod'
 import {
-  ImportExtract, ImportExtractPayload, ImportMapping, ImportMappingPayload,
+  BcaExtract, BcaPayload, WeeklyPayload, WeeklySummary, ImportExtract, ImportExtractPayload, ImportMapping, ImportMappingPayload,
   MealImagePayload, MealItems, MealLabel, MealMatch, MealMatchPayload, MealTextPayload, plausibleMeal,
 } from './schemas.ts'
 
@@ -20,6 +20,7 @@ export type Handler = {
   payload: z.ZodType
   output: z.ZodType
   content: (payload: never) => Block[]
+  private?: boolean // health data: never sent to the free Gemini service, whose terms allow people to read it
   check?: (output: never) => string | null // extra sanity checks; a problem triggers the one retry
 }
 
@@ -99,6 +100,32 @@ export const HANDLERS: Record<string, Handler> = {
       ),
       { type: 'text', text: 'Extract every logged set from these pages.' },
     ],
+  },
+  bca_extract: {
+    quota: 'bca',
+    tier: 'vision',
+    maxTokens: 2000,
+    prompt: 'bca_extract',
+    private: true,
+    payload: BcaPayload,
+    output: BcaExtract,
+    content: ({ file: f }: z.infer<typeof BcaPayload>) => [
+      f.media_type === 'application/pdf'
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.data } }
+        : { type: 'image', source: { type: 'base64', media_type: f.media_type, data: f.data } },
+      { type: 'text', text: 'Read this body-composition report.' },
+    ],
+  },
+  weekly_summary: {
+    quota: 'weekly_summary',
+    tier: 'text',
+    maxTokens: 500,
+    prompt: 'weekly_summary',
+    private: true,
+    payload: WeeklyPayload,
+    output: WeeklySummary,
+    content: (p: z.infer<typeof WeeklyPayload>) => [json('This week', p)],
+    check: ((o: z.infer<typeof WeeklySummary>) => (o.observation.trim().length < 5 || o.observation.length > 400 ? 'observation is the wrong length' : null)) as (o: never) => string | null,
   },
 }
 
