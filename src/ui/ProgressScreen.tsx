@@ -24,7 +24,7 @@ export function ProgressScreen() {
       {health && (
         <Segmented label="Progress" value={part} options={[{ id: 'strength', label: 'Strength' }, { id: 'body', label: 'Body' }, { id: 'trends', label: 'Trends' }, { id: 'future', label: 'Ahead' }]} onChange={setPart} />
       )}
-      {part === 'body' && health ? <BodyProgress /> : part === 'trends' && health ? <TrendsProgress /> : part === 'future' && health ? <Suspense fallback={<p className="muted">Loading…</p>}><BodyView /></Suspense> : <StrengthProgress />}
+      {part === 'body' && health ? <BodyProgress /> : part === 'trends' && health ? <TrendsProgress /> : part === 'future' && health ? <Suspense fallback={<p className="muted">Loading…</p>}><BodyView onAddReport={() => setPart('body')} /></Suspense> : <StrengthProgress />}
     </>
   )
 }

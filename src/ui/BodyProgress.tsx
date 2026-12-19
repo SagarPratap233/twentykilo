@@ -49,7 +49,7 @@ export function BodyProgress() {
     return (
       <>
         <div className="card empty"><p>Log your weight on the Today tab. The trend line appears after a few weigh-ins.</p></div>
-        <BodyReports />
+        <BodyReports onSaved={() => setVersion((v) => v + 1)} />
       </>
     )
   }
@@ -120,7 +120,7 @@ export function BodyProgress() {
         )}
       </section>
 
-      <BodyReports />
+      <BodyReports onSaved={() => setVersion((v) => v + 1)} />
 
       {waist.length > 0 && (
         <section className="card">

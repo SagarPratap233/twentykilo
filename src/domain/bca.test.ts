@@ -63,5 +63,14 @@ describe('a scale export with many readings', () => {
     expect(r.reports[0]).toMatchObject({ visceralLevel: 8, bmrKcal: 1755, smmG: 40_000, source: 'file' })
     expect(r.skipped).toBe(1)
   })
+  it('reads an InBody app export: dates without separators, device number, arms and legs, level not area', () => {
+    const t = cleanTable(
+      ['Date', 'Measurement device.', 'Weight(kg)', 'Skeletal Muscle Mass(kg)', 'Soft Lean Mass(kg)', 'Body Fat Mass(kg)', 'Percent Body Fat(%)', 'InBody Score', 'Right Arm Lean Mass(kg)', 'Left Arm Lean Mass(kg)', 'Trunk Lean Mass(kg)', 'Right Leg Lean Mass(kg)', 'Left leg Lean Mass(kg)', 'Right Arm Fat Mass(kg)', 'Visceral Fat Area(cm²)', 'Visceral Fat Level(Level)', 'Total Body Water(L)', 'Leg Lean Mass(kg)'],
+      [['20261201093000', '260', '80.0', '36.0', '-', '16.0', '20.0', '75', '3.40', '3.60', '28.0', '9.00', '9.20', '0.8', '-', '7', '46.5', '0']],
+    )
+    expect(reportsFromTable(t)!.reports).toEqual([expect.objectContaining({
+      date: '2026-12-01', device: 'InBody 260', weightG: 80_000, smmG: 36_000, fatMassG: 16_000, bodyFatPct: 20, visceralLevel: 7, tbwG: 46_500, segments: { armKg: 3.5, legKg: 9.1, trunkKg: 28 },
+    })])
+  })
   it('says when a file is not a body report', () => expect(reportsFromTable(cleanTable(['Date', 'Exercise'], [['2026-01-01', 'Squat']]))).toBeNull())
 })

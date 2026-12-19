@@ -19,7 +19,7 @@ import { errorMessage } from './errorMessage'
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
-export function BodyView() {
+export function BodyView({ onAddReport }: { onAddReport: () => void }) {
   const app = useApp()
   const [data, setData] = useState<Insights | null>(null)
   const [tape, setTape] = useState<Measurement | null>(null)
@@ -37,6 +37,7 @@ export function BodyView() {
   const inputs = targetInputs(app.profile, data)
   const report = currentReport(data.reports, data.today)
   const trendG = smoothWeights(data.weights).at(-1)?.trendG ?? null
+  const missing = !app.profile.sex || !app.profile.heightMm || !app.profile.dateOfBirth ? 'profile' : !report ? 'report' : 'weight'
   const leanG = report && trendG !== null ? leanMassG(report, trendG) : null
 
   return (
@@ -51,7 +52,13 @@ export function BodyView() {
       ) : (
         <section className="card empty">
           <h2>Your body view</h2>
-          <p>{inputs ? 'Add one body-fat reading (Body tab → Body reports) to draw your body.' : 'Add your sex, height and date of birth in Settings, and log a weigh-in, to draw your body.'}</p>
+          {missing === 'profile' ? (
+            <><p>This draws your body today and in 12 weeks. First add your sex and height in Settings.</p><button className="primary" onClick={() => app.open('settings')}>Open Settings</button></>
+          ) : missing === 'report' ? (
+            <><p>This draws your body today and in 12 weeks. It needs one body report, like InBody, from the last 6 months.</p><button className="primary" onClick={onAddReport}>Add a body report</button></>
+          ) : (
+            <><p>This draws your body today and in 12 weeks. Log one weigh-in to see it.</p><button className="primary" onClick={() => app.open('workout')}>Log my weight</button></>
+          )}
         </section>
       )}
       <Lifts data={data} />

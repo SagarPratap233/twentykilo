@@ -13,8 +13,8 @@ It's a Progressive Web App: open it in Safari or Chrome and add it to your home 
 - **Automatic progression**: weight goes up when every set is hit, and deloads 10% after three failed sessions, never below the empty bar.
 - **History** as a list, calendar or notes; **Progress** charts with estimated 1-rep max and a squat + bench + deadlift total.
 - **Import** your history from StrongLifts, Strong, Hevy or a spreadsheet, and carry on with the same program and weights.
-- **Food**: describe a meal, photograph it or log by hand, against calorie and protein targets worked out from your own data.
-- **Body**: weight trend, tape measurements, body-composition reports, private progress photos, and where you're heading in 12 weeks.
+- **Food**: describe a meal, photograph it log by hand or fill in an Excel sheet for past meals, against calorie and protein targets worked out from your own data.
+- **Body**: weight trend, tape measurements, InBody and smart-scale files, how your body tests line up with your training and food, private progress photos, and where you're heading in 12 weeks.
 - **Reminders** by notification, with quiet hours.
 
 ## Stack

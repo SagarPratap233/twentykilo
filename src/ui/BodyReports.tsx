@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { callAi, PRIVATE_AI } from '../data/ai'
 import { deleteReport, loadReports, saveReports } from '../data/bodyReports'
 import { readImportFile } from '../data/imports'
+import { addMissingWeights } from '../data/body'
 import { saveProfile } from '../data/account'
 import { completeReport, emptyReport, leanMismatch, reportProblems, reportsFromTable, reportStatus, type BodyReport, type ReportDraft } from '../domain/bca'
 import { ageOn, GOAL_LABELS } from '../domain/profile'
@@ -10,6 +11,7 @@ import { formatWeight } from '../domain/units'
 import { DecimalField, WeightField } from './fields'
 import { fileToBase64 } from './imageTools'
 import { PhotoPicker } from './PhotoPicker'
+import { ToggleRow } from './kit'
 import { useApp } from './appContext'
 import { useAiQuota } from './useAiQuota'
 import { errorMessage } from './errorMessage'
@@ -44,7 +46,7 @@ function draftFrom(x: Extract, today: string): { draft: ReportDraft; note: strin
 }
 
 // Progress → Body: reports from a body-composition scale, typed in or read from a file
-export function BodyReports() {
+export function BodyReports({ onSaved }: { onSaved: () => void }) {
   const app = useApp()
   const unit = app.weightUnit
   const quota = useAiQuota()
@@ -54,6 +56,7 @@ export function BodyReports() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [version, setVersion] = useState(0)
+  const [withWeights, setWithWeights] = useState(true)
   const photoAi = PRIVATE_AI && quota.enabled
 
   useEffect(() => {
@@ -96,8 +99,10 @@ export function BodyReports() {
 
   const save = (list: BodyReport[]) => run(async () => {
     await saveReports(app.userId, list)
+    if (withWeights) await addMissingWeights(app.userId, list.flatMap((r) => (r.weightG ? [{ date: r.date, grams: r.weightG }] : [])))
     setMode({ step: 'list' })
     setVersion((v) => v + 1)
+    onSaved() // the weight chart may have new weigh-ins
   })
 
   if (!reports) return error ? <p className="error">{error}</p> : null
@@ -152,6 +157,7 @@ export function BodyReports() {
             <li key={r.date}><span className="muted">{shortDate(r.date)}</span><span>{r.bodyFatPct}% fat{r.weightG ? ` · ${formatWeight(r.weightG, unit)}` : ''}</span></li>
           ))}
         </ul>
+        <ToggleRow label="Add these weights to my weigh-ins" hint="Days you already weighed in stay as they are" checked={withWeights} onChange={setWithWeights} />
         {error && <p className="error">{error}</p>}
         <button className="primary" disabled={busy} onClick={() => void save(mode.reports)}>{busy ? 'Saving…' : 'Looks right, save them'}</button>
         <button className="link" onClick={() => setMode({ step: 'list' })}>Cancel</button>
@@ -195,12 +201,13 @@ export function BodyReports() {
         </>
       ) : <p className="muted">Had a body-composition test at a gym or clinic, or own a smart scale? Add the result for better targets.</p>}
 
-      <button className="ghost" onClick={() => { setError(null); setMode({ step: 'review', draft: emptyReport(today), image: null, note: null }) }}>Type in a report</button>
-      {photoAi && <button className="ghost" onClick={() => setMode({ step: 'photo' })}>Photo of a report</button>}
-      <label className="link file-button">
-        {busy ? 'Reading…' : 'Import readings from a file'}
+      <label className="primary file-button">
+        {busy ? 'Reading…' : 'Upload InBody file'}
         <input type="file" hidden accept={photoAi ? '.csv,.tsv,.txt,.xlsx,.xls,.ods,.pdf' : '.csv,.tsv,.txt,.xlsx,.xls,.ods'} onChange={(e) => { void pickFile(e.target.files?.[0]); e.target.value = '' }} />
       </label>
+      <p className="muted small-note">The CSV or Excel export from the InBody app or another smart scale. All your past tests come in at once.</p>
+      <button className="ghost" onClick={() => { setError(null); setMode({ step: 'review', draft: emptyReport(today), image: null, note: null }) }}>Type in a report</button>
+      {photoAi && <button className="ghost" onClick={() => setMode({ step: 'photo' })}>Photo of a report</button>}
       {error && <p className="error">{error}</p>}
 
       {reports.length > 0 && (

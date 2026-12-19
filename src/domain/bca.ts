@@ -173,7 +173,7 @@ export function reportsFromTable(t: Table): { reports: ReportDraft[]; skipped: n
   const at = (re: RegExp, not?: RegExp) => t.headers.findIndex((h) => re.test(h.trim()) && !(not?.test(h)))
   const col = {
     date: at(COLUMNS.date), bodyFatPct: at(COLUMNS.bodyFatPct, /visceral|subcutaneous|mass/i), fatMass: at(COLUMNS.fatMass, /free|visceral/i),
-    smm: at(COLUMNS.smm, /%|percent/i), visceral: at(COLUMNS.visceral), bmr: at(COLUMNS.bmr), water: at(COLUMNS.water), weight: at(COLUMNS.weight, /target|goal|control/i),
+    smm: at(COLUMNS.smm, /%|percent/i), visceral: at(COLUMNS.visceral, /area|cm/i), bmr: at(COLUMNS.bmr), water: at(COLUMNS.water), weight: at(COLUMNS.weight, /target|goal|control/i),
   }
   if (col.date < 0 || (col.bodyFatPct < 0 && (col.fatMass < 0 || col.weight < 0))) return null
   // 13/02 can only be day-first and 02/13 only month-first; otherwise day-first, as used in India
@@ -184,6 +184,19 @@ export function reportsFromTable(t: Table): { reports: ReportDraft[]; skipped: n
     const lb = /lb|pound/i.test(`${t.headers[c]} ${row[c]}`)
     return Math.round(v * (lb ? 453.59237 : 1000))
   }
+  // Segment columns: "Right Arm Lean Mass(kg)". Left and right are averaged.
+  const lean = (part: string) => t.headers.flatMap((h, i) => (new RegExp(`${part}.*lean`, 'i').test(h) && !/fat/i.test(h) ? [i] : []))
+  const [arms, legs, trunk] = [lean('(right|left) ?arm'), lean('(right|left) ?leg'), lean('trunk')]
+  const segmentKg = (row: string[], cols: number[]) => {
+    const found = cols.map((c) => grams(row, c)).filter((v) => v !== null)
+    return found.length > 0 ? Math.round(found.reduce((a, b) => a + b, 0) / found.length / 10) / 100 : undefined
+  }
+  const deviceAt = at(/device|model|equipment/i)
+  const inBody = t.headers.some((h) => /inbody/i.test(h))
+  const device = (row: string[]) => {
+    const d = deviceAt < 0 ? '' : (row[deviceAt] ?? '').replace(/^-$/, '')
+    return d || inBody ? `${inBody && !/inbody/i.test(d) ? 'InBody ' : ''}${d}`.trim().slice(0, 80) : null
+  }
   const positive = (row: string[], c: number) => { const v = c < 0 ? null : num(row[c]); return v !== null && v > 0 ? v : null }
   const byDate = new Map<string, { at: string; report: ReportDraft }>()
   let skipped = 0
@@ -191,7 +204,8 @@ export function reportsFromTable(t: Table): { reports: ReportDraft[]; skipped: n
     const iso = parseDate(row[col.date] ?? '', monthFirst ? 'MM/DD/YYYY' : 'DD/MM/YYYY')
     const bmr = positive(row, col.bmr)
     const draft = iso === null ? null : completeReport({
-      ...emptyReport(localDate(new Date(iso))), source: 'file',
+      ...emptyReport(localDate(new Date(iso))), source: 'file', device: device(row),
+      segments: { armKg: segmentKg(row, arms), legKg: segmentKg(row, legs), trunkKg: segmentKg(row, trunk) },
       weightG: grams(row, col.weight), fatMassG: grams(row, col.fatMass), smmG: grams(row, col.smm), tbwG: grams(row, col.water),
       bodyFatPct: positive(row, col.bodyFatPct), visceralLevel: positive(row, col.visceral), bmrKcal: bmr === null ? null : Math.round(bmr),
     })

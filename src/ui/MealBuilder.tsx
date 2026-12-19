@@ -191,7 +191,7 @@ export function MealBuilder({ day, dayStart, meal: initialMeal, start = 'search'
             <h2>{item.name}</h2>
             <button className="link danger-text small-link" onClick={() => setFixed(fixed.filter((_, j) => j !== i))}>Remove</button>
           </div>
-          <p className="muted">{item.unit === 'g' ? `${item.grams} g` : `${item.quantity} ${item.unit} · ${item.grams} g`} · {item.source}</p>
+          <p className="muted">{item.unit === 'g' ? `${item.grams} g` : `${item.quantity} ${item.unit}${item.grams > 0 ? ` · ${item.grams} g` : ''}`} · {item.source}</p>
           <Macros n={item.nutrients} />
         </section>
       ))}

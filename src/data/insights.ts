@@ -23,12 +23,16 @@ export type Insights = {
 }
 
 export async function loadIntake(from: string, to: string): Promise<DayIntake[]> {
-  const { data, error } = await supabase.from('food_entries').select('day, kcal, protein_g').gte('day', from).lte('day', to)
-  if (error) throw error
   const byDay = new Map<string, DayIntake>()
-  for (const r of (data ?? []) as { day: string; kcal: number; protein_g: number }[]) {
-    const d = byDay.get(r.day) ?? { day: r.day, kcal: 0, proteinG: 0 }
-    byDay.set(r.day, { day: r.day, kcal: d.kcal + Number(r.kcal), proteinG: d.proteinG + Number(r.protein_g) })
+  for (let offset = 0; ; offset += 1000) { // the server sends at most 1000 rows at a time
+    const { data, error } = await supabase.from('food_entries').select('day, kcal, protein_g').gte('day', from).lte('day', to).order('day').order('id').range(offset, offset + 999)
+    if (error) throw error
+    const rows = (data ?? []) as { day: string; kcal: number; protein_g: number }[]
+    for (const r of rows) {
+      const d = byDay.get(r.day) ?? { day: r.day, kcal: 0, proteinG: 0 }
+      byDay.set(r.day, { day: r.day, kcal: d.kcal + Number(r.kcal), proteinG: d.proteinG + Number(r.protein_g) })
+    }
+    if (rows.length < 1000) break
   }
   return [...byDay.values()].sort((a, b) => a.day.localeCompare(b.day))
 }
@@ -39,6 +43,21 @@ export async function loadInsights(): Promise<Insights> {
     loadWeights(), loadIntake(addDays(today, -60), today), loadTargets(), loadReports(), loadPrograms(), loadSettings(), loadHistory(100),
   ])
   return { today, weights, intake, targets, reports, program: programs.find((p) => p.id === settings.activeProgramId) ?? null, history }
+}
+
+// Everything back to the first body report, for "body, training and food together"
+export async function loadStoryData(firstReport: string, today: string): Promise<{ intake: DayIntake[]; history: HistoryWorkout[] }> {
+  const from = addDays(firstReport, -28)
+  const history: HistoryWorkout[] = []
+  const pages = async () => {
+    for (let offset = 0; offset < 2000; offset += 200) {
+      const page = await loadHistory(200, offset)
+      history.push(...page)
+      if (page.length < 200 || page.at(-1)!.performedAt.slice(0, 10) < from) return
+    }
+  }
+  const [intake] = await Promise.all([loadIntake(firstReport, today), pages()])
+  return { intake, history }
 }
 
 // Newest first, for "foods you often eat"

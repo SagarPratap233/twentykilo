@@ -164,7 +164,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 
 // A date (and time, if present) as an ISO string in local time; null if it can't be read
 export function parseDate(value: string, format: DateFormat): string | null {
-  const v = value.trim()
+  // InBody writes 20260131093000 (or 20260131): the same thing without the separators
+  const v = value.trim().replace(/^(\d{4})(\d{2})(\d{2})(?:(\d{2})(\d{2})(\d{2})?)?$/, (_, y, m, d, h, min, s) => `${y}-${m}-${d}${h ? ` ${h}:${min}:${s ?? '00'}` : ''}`)
   const time = /(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m)?/i.exec(v)
   const half = time?.[4]?.toLowerCase()
   const hour = time ? (half ? (Number(time[1]) % 12) + (half === 'pm' ? 12 : 0) : Number(time[1])) : 12
@@ -390,7 +391,12 @@ export function applyMapping(table: Table, m: Mapping, choices: ExerciseChoices)
 
 // Deterministic UUID-shaped id from what the workout is, so a re-import collides instead of duplicating
 export function workoutId(performedAt: string, name: string, sets: ImportedSet[]): string {
-  const h = hash(`${performedAt.slice(0, 16)}|${norm(name)}|${sets.map((s) => `${s.exerciseKey}:${s.weightG}:${s.reps}${s.timed ? 's' : ''}`).join(',')}`)
+  return stableId(`${performedAt.slice(0, 16)}|${norm(name)}|${sets.map((s) => `${s.exerciseKey}:${s.weightG}:${s.reps}${s.timed ? 's' : ''}`).join(',')}`)
+}
+
+// The same text always gives the same UUID
+export function stableId(text: string): string {
+  const h = hash(text)
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(12, 15)}-8${h.slice(15, 18)}-${h.slice(18, 30)}`
 }
 

@@ -18,7 +18,7 @@ export async function readImportFile(file: File): Promise<ReadFile> {
   }
   if (/\.(xlsx|xls|ods)$/.test(name)) {
     const XLSX = await import('xlsx')
-    const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false })
+    const book = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: false, dateNF: 'yyyy-mm-dd' }) // otherwise 1 Feb reads as 2/1/26
     const sheet = book.Sheets[book.SheetNames[0] ?? '']
     if (!sheet) throw new Error('That spreadsheet is empty.')
     const rows = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '' })

@@ -24,6 +24,13 @@ export async function saveWeight(userId: string, date: string, grams: number): P
   if (error) throw error
 }
 
+// Weights from body reports, only for days without a weigh-in
+export async function addMissingWeights(userId: string, list: WeighIn[]): Promise<void> {
+  if (list.length === 0) return
+  const { error } = await supabase.from('body_weights').upsert(list.map((w) => ({ user_id: userId, ...w })), { onConflict: 'user_id,date', ignoreDuplicates: true })
+  if (error) throw error
+}
+
 export async function deleteWeight(date: string): Promise<void> {
   const { error } = await supabase.from('body_weights').delete().eq('date', date)
   if (error) throw error

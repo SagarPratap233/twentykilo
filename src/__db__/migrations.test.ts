@@ -339,7 +339,7 @@ describe('0014 reminders', () => {
     const off = await setup()
     await asUser(off.db, A, (q) => q.query('update public.reminder_settings set enabled = false'))
     expect(await off.claim('2026-12-19T15:30:00Z')).toEqual([])
-  })
+  }, 30_000) // builds four databases, slow on CI
   it("doesn't nag about a weigh-in that's done", async () => {
     const { db, claim } = await setup('weigh_in', '07:30')
     await asUser(db, A, (q) => q.query(`insert into public.body_weights (date, grams) values ('2026-12-19', 80000)`))

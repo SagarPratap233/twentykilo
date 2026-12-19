@@ -6,12 +6,13 @@ import { dayFor, MEAL_LABELS, MEALS, mealAt, type Meal } from '../domain/nutriti
 import { addDays, losingTooFast, smoothWeights, localDate } from '../domain/trend'
 import { Ring } from './DayRing'
 import { MealBuilder } from './MealBuilder'
+import { FoodHistory } from './FoodHistory'
 import { RecipeBuilder } from './RecipeBuilder'
 import { Icon } from './kit'
 import { useApp } from './appContext'
 import { errorMessage } from './errorMessage'
 
-type Mode = { kind: 'day' } | { kind: 'add'; meal: Meal; start?: 'search' | 'text' | 'photo' | 'label'; repeat?: FoodEntry[] } | { kind: 'recipes' }
+type Mode = { kind: 'day' } | { kind: 'add'; meal: Meal; start?: 'search' | 'text' | 'photo' | 'label'; repeat?: FoodEntry[] } | { kind: 'recipes' } | { kind: 'history' }
 
 const dayLabel = (day: string, today: string) =>
   day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
@@ -86,6 +87,7 @@ export function FoodScreen({ onFocusChange }: { onFocusChange: (focused: boolean
     return <MealBuilder day={day} dayStart={dayStart} meal={mode.meal} start={mode.start} repeat={mode.repeat} onClose={close} />
   }
   if (mode.kind === 'recipes') return <RecipeBuilder onClose={close} />
+  if (mode.kind === 'history') return <FoodHistory onClose={close} />
 
   async function remove(e: FoodEntry) {
     if (!window.confirm(`Delete this ${MEAL_LABELS[e.meal].toLowerCase()} entry?`)) return
@@ -188,7 +190,7 @@ export function FoodScreen({ onFocusChange }: { onFocusChange: (focused: boolean
                     <span className="grow">
                       <span className="row-title">{item.name}</span>
                       <span className="row-hint">
-                        {item.unit === 'g' ? `${item.grams} g` : `${item.quantity} ${item.unit} · ${item.grams} g`} · {Math.round(item.nutrients.proteinG)} g protein{e.pending ? ' · waiting to sync' : ''}
+                        {item.unit === 'g' ? `${item.grams} g` : `${item.quantity} ${item.unit}${item.grams > 0 ? ` · ${item.grams} g` : ''}`} · {Math.round(item.nutrients.proteinG)} g protein{e.pending ? ' · waiting to sync' : ''}
                       </span>
                     </span>
                     <span className="row-value">{item.nutrients.kcal} kcal</span>
@@ -206,6 +208,10 @@ export function FoodScreen({ onFocusChange }: { onFocusChange: (focused: boolean
           </section>
         )
       })}
+      <button className="card choice-card" onClick={() => setMode({ kind: 'history' })}>
+        <span className="row-title">Add past meals from Excel</span>
+        <span className="row-hint">Download a sheet, fill it in, upload it</span>
+      </button>
     </>
   )
 }

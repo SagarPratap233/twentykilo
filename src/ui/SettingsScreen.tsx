@@ -7,6 +7,7 @@ import { deleteMyAccount, exportMyData, recordConsents, saveProfile } from '../d
 import { CONSENT_TEXT, EXPERIENCE_LABELS, GOAL_LABELS, type ConsentKind, type Experience, type Goal, type Profile, type Sex } from '../domain/profile'
 import { formatHeight } from '../domain/units'
 import { HeightField } from './fields'
+import { download } from './download'
 import { FeedbackForm } from './FeedbackForm'
 import { ReminderSettings } from './ReminderSettings'
 import { turnOffPush } from '../data/reminders'
@@ -61,14 +62,7 @@ export function SettingsScreen() {
     setMessage(null)
     try {
       const json = await exportMyData(email)
-      const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `twentykilo-data-${new Date().toISOString().slice(0, 10)}.json`
-      document.body.append(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      download(new Blob([json], { type: 'application/json' }), `twentykilo-data-${new Date().toISOString().slice(0, 10)}.json`)
       setMessage('Your data was downloaded as a JSON file.')
     } catch (err) {
       setMessage(errorMessage(err))

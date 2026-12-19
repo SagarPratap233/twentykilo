@@ -8,6 +8,7 @@ import { formatWeight, weightNumber } from '../domain/units'
 import { hasWeek, summarizeWeek } from '../domain/weekly'
 import { WeeklyCard } from './InsightCards'
 import { plannedPerWeek, workoutDays } from './targetInputs'
+import { StoryCard } from './StoryCard'
 import { WeightField } from './fields'
 import { Chevron } from './kit'
 import { useApp } from './appContext'
@@ -53,6 +54,7 @@ export function TrendsProgress() {
 
   return (
     <>
+      <StoryCard reports={data.reports} today={today} />
       {hasWeek(week) && <WeeklyCard week={week} />}
 
       <section className="card">
